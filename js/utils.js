@@ -458,6 +458,7 @@ const Utils = (() => {
 <html lang="${getLang()}">
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=${pxWidth}, initial-scale=1.0">
   <style>
     @font-face {
       font-family: 'RentUpDevanagari';
@@ -476,12 +477,18 @@ const Utils = (() => {
       line-height: 1.48;
       letter-spacing: normal;
       word-spacing: normal;
+      -webkit-text-size-adjust: none !important;
+      text-size-adjust: none !important;
+      size-adjust: 100%;
       -webkit-font-smoothing: subpixel-antialiased;
     }
     * {
       box-sizing: border-box;
       letter-spacing: normal;
       word-spacing: normal;
+      -webkit-text-size-adjust: none !important;
+      text-size-adjust: none !important;
+      max-height: 999999px;
     }
     *::before, *::after {
       display: none !important;
@@ -514,13 +521,15 @@ const Utils = (() => {
       flex-shrink: 0;
     }
     .pdf-brand-name {
-      font-size: 21px;
+      font-size: 22px;
+      line-height: 26px;
       font-weight: 700;
       color: #1d1d1f;
       letter-spacing: -0.022em;
     }
     .pdf-doc-title {
       font-size: 15px;
+      line-height: 21px;
       font-weight: 600;
       color: #515154;
       margin-top: 2px;
@@ -533,16 +542,17 @@ const Utils = (() => {
       gap: 6px;
     }
     .pdf-meta-date {
-      font-size: 11px;
+      font-size: 12px;
+      line-height: 17px;
       color: #6e6e73;
     }
     .pdf-pill {
       display: inline-block;
       padding: 4px 12px;
       border-radius: 999px;
-      font-size: 11.5px;
+      font-size: 12px;
+      line-height: 16px;
       font-weight: 600;
-      line-height: 1.3;
     }
     .pdf-pill-accent { background: #eeeeff; color: #4a47c7; }
     .pdf-pill-success { background: #e6f7ec; color: #1b8a3e; }
@@ -567,19 +577,22 @@ const Utils = (() => {
       padding: 12px 14px;
     }
     .pdf-card-label {
-      font-size: 10.5px;
+      font-size: 11.5px;
+      line-height: 16px;
       font-weight: 600;
       color: #6e6e73;
       margin-bottom: 4px;
     }
     .pdf-card-value {
       font-size: 14px;
+      line-height: 20px;
       font-weight: 600;
       color: #1d1d1f;
       font-variant-numeric: tabular-nums;
     }
     .pdf-card-value-lg {
       font-size: 18px;
+      line-height: 24px;
       font-weight: 700;
       color: #1d1d1f;
       font-variant-numeric: tabular-nums;
@@ -588,14 +601,19 @@ const Utils = (() => {
       background: #f5f5ff;
       border: 1px solid #e2e1fb;
       border-radius: 10px;
-      padding: 10px 14px;
-      font-size: 11.5px;
+      padding: 11px 14px;
+      font-size: 12.5px;
+      line-height: 19px;
       color: #423fb3;
       margin-bottom: 18px;
-      line-height: 1.5;
+    }
+    .pdf-callout > div {
+      font-size: 12.5px;
+      line-height: 19px;
     }
     .pdf-section-title {
-      font-size: 13.5px;
+      font-size: 14px;
+      line-height: 20px;
       font-weight: 700;
       color: #1d1d1f;
       margin: 18px 0 10px;
@@ -626,12 +644,14 @@ const Utils = (() => {
     thead th {
       background: #f5f5f7;
       color: #515154;
-      font-size: 11px;
+      font-size: 12px;
+      line-height: 17px;
       font-weight: 600;
       border-bottom: 1px solid #e5e5ea;
     }
     tbody td {
-      font-size: 12px;
+      font-size: 13px;
+      line-height: 19px;
       color: #1d1d1f;
       border-bottom: 1px solid #f0f0f3;
     }
@@ -639,7 +659,8 @@ const Utils = (() => {
     tfoot td {
       background: #f5f5ff;
       color: #1d1d1f;
-      font-size: 13.5px;
+      font-size: 14px;
+      line-height: 20px;
       font-weight: 700;
       border-top: 1px solid #d9d8f7;
       padding: 12px;
@@ -663,7 +684,8 @@ const Utils = (() => {
       background: #ffffff;
     }
     .pdf-chart-box-title {
-      font-size: 11.5px;
+      font-size: 12px;
+      line-height: 17px;
       font-weight: 600;
       color: #515154;
       margin-bottom: 8px;
@@ -679,8 +701,13 @@ const Utils = (() => {
       border: 1px solid #e8e8ed;
       border-radius: 12px;
       padding: 12px 14px;
-      font-size: 12px;
+      font-size: 13px;
+      line-height: 19px;
       color: #515154;
+    }
+    .pdf-notes-box > div:last-child {
+      font-size: 13px;
+      line-height: 19px;
     }
   </style>
 </head>
@@ -796,3 +823,9 @@ const Utils = (() => {
     generateApplePDF,
   };
 })();
+
+if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}

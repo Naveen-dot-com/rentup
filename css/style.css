@@ -240,6 +240,21 @@ body {
   margin-bottom: 1.75rem;
 }
 
+.auth-card .logo-brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+}
+
+.auth-card .logo-icon-svg {
+  width: clamp(1.75rem, 3vw, 2.05rem);
+  height: clamp(1.75rem, 3vw, 2.05rem);
+  color: var(--accent);
+  flex-shrink: 0;
+  display: block;
+}
+
 .auth-card .logo h1 {
   font-family: var(--font-heading);
   font-size: clamp(1.85rem, 3.2vw, 2.35rem);
