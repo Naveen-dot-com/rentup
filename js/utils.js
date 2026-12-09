@@ -234,6 +234,26 @@ const Utils = (() => {
       $('#btn-remove-photo').toggle(Boolean(getUserAvatar()));
     };
 
+    const syncProfileFromServer = async () => {
+      if (cacheGet('profile')) return;
+      try {
+        const res = await API.getProfile();
+        if (res && res.data) {
+          cacheSet('profile', res.data);
+          const cur = API.getUser() || {};
+          const merged = { ...cur, ...res.data };
+          API.setUser(merged);
+          $('.user-name').text(merged.name || 'User');
+          $('.user-email').text(merged.email || '');
+          $('.profile-user-name').text(merged.name || 'User');
+          $('.profile-user-email').text(merged.email || '');
+          setUserAvatar(merged.avatar || '');
+          syncRemoveVisibility();
+        }
+      } catch {}
+    };
+    syncProfileFromServer();
+
     const openProfile = () => {
       if (window.innerWidth <= 768 && window.AppleFluid?.closeMobileDrawer) {
         AppleFluid.closeMobileDrawer();
@@ -261,7 +281,11 @@ const Utils = (() => {
         setUserAvatar(dataUrl);
         syncRemoveVisibility();
         try {
-          await API.updateProfile({ avatar: dataUrl });
+          const res = await API.updateProfile({ avatar: dataUrl });
+          if (res && res.data) {
+            API.setUser({ ...(API.getUser() || {}), ...res.data });
+            cacheSet('profile', res.data);
+          }
           showToast(t('profile_photo_saved'), 'success');
         } catch (err) {
           if (err && (err.status === 404 || err.status === 405 || err.status === 501)) {
@@ -281,7 +305,11 @@ const Utils = (() => {
       setUserAvatar('');
       syncRemoveVisibility();
       try {
-        await API.updateProfile({ avatar: null });
+        const res = await API.updateProfile({ avatar: null });
+        if (res && res.data) {
+          API.setUser({ ...(API.getUser() || {}), ...res.data });
+          cacheSet('profile', res.data);
+        }
       } catch {}
       showToast(t('profile_photo_removed'), 'info');
     });

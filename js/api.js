@@ -72,6 +72,7 @@ const API = (() => {
     updateSettings: (body) => request('PUT', '/api/settings', body),
 
     // Profile & Account
+    getProfile: () => request('GET', '/api/profile'),
     updateProfile: (body) => request('PUT', '/api/profile', body),
     changePassword: (body) => request('PUT', '/api/profile/password', body),
 
