@@ -1456,8 +1456,10 @@ textarea.form-control {
 
 .chart-card {
   padding: 1.25rem;
-  height: 17.75rem;
+  height: 19rem;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .chart-card h3 {
@@ -1509,8 +1511,15 @@ textarea.form-control {
 
 .chart-layout {
   display: flex;
-  height: calc(100% - 24px);
+  flex: 1;
+  min-height: 0;
   width: 100%;
+  min-width: 0;
+}
+
+.chart-layout > .chart-container {
+  height: 100%;
+  flex: 1;
   min-width: 0;
 }
 
@@ -1520,7 +1529,7 @@ textarea.form-control {
   height: 100%;
   background: transparent;
   z-index: 2;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .chart-y-axis span {
@@ -1742,7 +1751,7 @@ textarea.form-control {
   .toast { min-width: auto; max-width: none; }
 
   .charts-grid { grid-template-columns: 1fr; }
-  .chart-card { height: 15.5rem; }
+  .chart-card { height: 16.5rem; }
   .chart-y-axis { flex-basis: 44px; }
   .chart-legend { gap: 10px; font-size: 10px; }
 }

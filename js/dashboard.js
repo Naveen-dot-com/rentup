@@ -109,7 +109,7 @@ $(function () {
         if (chart.config.type === 'line') {
           ctx.fillStyle = textColor;
           ctx.textBaseline = 'bottom';
-          ctx.fillText(label, element.x, element.y - 8);
+          ctx.fillText(label, element.x, Math.max(14, element.y - 8));
           return;
         }
 
@@ -124,7 +124,7 @@ if (
 ) {
   ctx.fillStyle = textColor;
   ctx.textBaseline = 'bottom';
-  ctx.fillText(label, element.x, top - 6);
+  ctx.fillText(label, element.x, Math.max(14, top - 6));
 }
 // else if (height >= 20) {
 //   // Stacked bar: keep value inside the bar
@@ -179,11 +179,11 @@ if (
 
   ctx.fillStyle = textColor;
   ctx.textBaseline = 'bottom';
-  ctx.fillText(label, element.x, stackTop - offset);
+  ctx.fillText(label, element.x, Math.max(14, stackTop - offset));
 } else {
   ctx.fillStyle = textColor;
   ctx.textBaseline = 'bottom';
-  ctx.fillText(label, element.x, top - 4);
+  ctx.fillText(label, element.x, Math.max(14, top - 4));
 }
       });
     });
@@ -256,15 +256,21 @@ document.querySelectorAll('.chart-scroll').forEach(scroll => {
 const commonOpts = {
   responsive: true,
   maintainAspectRatio: false,
-layout: {
-  padding: {
-    top: 10,
-    bottom: 6
-  }
-},
+  layout: {
+    padding: {
+      top: 26,
+      right: 16,
+      bottom: 6,
+      left: 10
+    }
+  },
   plugins: {
     legend: {
       display: false
+    },
+    tooltip: {
+      mode: 'index',
+      intersect: false
     }
   },
 
@@ -282,6 +288,7 @@ layout: {
     },
 
     y: {
+      grace: '14%',
       grid: {
         color: gridColor
       },
@@ -323,7 +330,7 @@ layout: {
     },
     y: {
       ...commonOpts.scales.y,
-      grace: '8%'
+      grace: '14%'
     }
   }
 }
@@ -342,7 +349,7 @@ layout: {
     },
     y: {
       ...commonOpts.scales.y,
-      grace: '8%'
+      grace: '14%'
     }
   }
 }
