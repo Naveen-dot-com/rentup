@@ -241,7 +241,7 @@ $('#btn-add-bill').on('click', function () {
             <tfoot>
               <tr>
                 <td colspan="2">${esc(t('pdf_total'))}</td>
-                <td class="pdf-num pdf-accent-text" style="font-size:15px">${esc(Utils.formatCurrency(bill.total_amount))}</td>
+                <td class="pdf-num pdf-accent-text">${esc(Utils.formatCurrency(bill.total_amount))}</td>
               </tr>
             </tfoot>
           </table>

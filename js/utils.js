@@ -458,7 +458,7 @@ const Utils = (() => {
 <html lang="${getLang()}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=${pxWidth}, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     @font-face {
       font-family: 'RentUpDevanagari';
@@ -473,21 +473,20 @@ const Utils = (() => {
       background: #ffffff;
       color: #1d1d1f;
       font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', Roboto, 'RentUpDevanagari', Arial, sans-serif;
-      font-size: 13px;
-      line-height: 1.48;
+      font-size: 12.5px;
+      line-height: 18px;
       letter-spacing: normal;
       word-spacing: normal;
-      -webkit-text-size-adjust: none !important;
-      text-size-adjust: none !important;
-      size-adjust: 100%;
+      -webkit-text-size-adjust: 100% !important;
+      text-size-adjust: 100% !important;
       -webkit-font-smoothing: subpixel-antialiased;
     }
     * {
       box-sizing: border-box;
       letter-spacing: normal;
       word-spacing: normal;
-      -webkit-text-size-adjust: none !important;
-      text-size-adjust: none !important;
+      -webkit-text-size-adjust: 100% !important;
+      text-size-adjust: 100% !important;
       max-height: 999999px;
     }
     *::before, *::after {
@@ -521,15 +520,15 @@ const Utils = (() => {
       flex-shrink: 0;
     }
     .pdf-brand-name {
-      font-size: 22px;
-      line-height: 26px;
+      font-size: 21px;
+      line-height: 25px;
       font-weight: 700;
       color: #1d1d1f;
       letter-spacing: -0.022em;
     }
     .pdf-doc-title {
-      font-size: 15px;
-      line-height: 21px;
+      font-size: 14.5px;
+      line-height: 20px;
       font-weight: 600;
       color: #515154;
       margin-top: 2px;
@@ -542,16 +541,16 @@ const Utils = (() => {
       gap: 6px;
     }
     .pdf-meta-date {
-      font-size: 12px;
-      line-height: 17px;
+      font-size: 11.5px;
+      line-height: 16px;
       color: #6e6e73;
     }
     .pdf-pill {
       display: inline-block;
       padding: 4px 12px;
       border-radius: 999px;
-      font-size: 12px;
-      line-height: 16px;
+      font-size: 11.5px;
+      line-height: 15px;
       font-weight: 600;
     }
     .pdf-pill-accent { background: #eeeeff; color: #4a47c7; }
@@ -577,22 +576,22 @@ const Utils = (() => {
       padding: 12px 14px;
     }
     .pdf-card-label {
-      font-size: 11.5px;
-      line-height: 16px;
+      font-size: 11px;
+      line-height: 15px;
       font-weight: 600;
       color: #6e6e73;
       margin-bottom: 4px;
     }
     .pdf-card-value {
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 13.5px;
+      line-height: 19px;
       font-weight: 600;
       color: #1d1d1f;
       font-variant-numeric: tabular-nums;
     }
     .pdf-card-value-lg {
-      font-size: 18px;
-      line-height: 24px;
+      font-size: 17px;
+      line-height: 22px;
       font-weight: 700;
       color: #1d1d1f;
       font-variant-numeric: tabular-nums;
@@ -602,18 +601,34 @@ const Utils = (() => {
       border: 1px solid #e2e1fb;
       border-radius: 10px;
       padding: 11px 14px;
-      font-size: 12.5px;
-      line-height: 19px;
+      font-size: 12px;
+      line-height: 18px;
       color: #423fb3;
       margin-bottom: 18px;
     }
-    .pdf-callout > div {
-      font-size: 12.5px;
-      line-height: 19px;
+    .pdf-callout div, .pdf-callout td {
+      font-size: 12px;
+      line-height: 18px;
+      color: #423fb3;
+    }
+    .pdf-box-table {
+      display: table !important;
+      width: 100% !important;
+      border-collapse: collapse !important;
+      border: none !important;
+      margin: 0 !important;
+    }
+    .pdf-box-table td {
+      display: table-cell !important;
+      padding: 0 !important;
+      border: none !important;
+      background: transparent !important;
+      text-align: left !important;
+      vertical-align: top !important;
     }
     .pdf-section-title {
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 13.5px;
+      line-height: 19px;
       font-weight: 700;
       color: #1d1d1f;
       margin: 18px 0 10px;
@@ -644,14 +659,14 @@ const Utils = (() => {
     thead th {
       background: #f5f5f7;
       color: #515154;
-      font-size: 12px;
-      line-height: 17px;
+      font-size: 11.5px;
+      line-height: 16px;
       font-weight: 600;
       border-bottom: 1px solid #e5e5ea;
     }
     tbody td {
-      font-size: 13px;
-      line-height: 19px;
+      font-size: 12.5px;
+      line-height: 18px;
       color: #1d1d1f;
       border-bottom: 1px solid #f0f0f3;
     }
@@ -659,11 +674,15 @@ const Utils = (() => {
     tfoot td {
       background: #f5f5ff;
       color: #1d1d1f;
-      font-size: 14px;
-      line-height: 20px;
+      font-size: 13.5px;
+      line-height: 19px;
       font-weight: 700;
       border-top: 1px solid #d9d8f7;
       padding: 12px;
+    }
+    tfoot .pdf-accent-text {
+      font-size: 14px;
+      line-height: 19px;
     }
     .pdf-num {
       text-align: right;
@@ -701,13 +720,19 @@ const Utils = (() => {
       border: 1px solid #e8e8ed;
       border-radius: 12px;
       padding: 12px 14px;
-      font-size: 13px;
-      line-height: 19px;
+      font-size: 12.5px;
+      line-height: 18px;
       color: #515154;
     }
-    .pdf-notes-box > div:last-child {
-      font-size: 13px;
-      line-height: 19px;
+    .pdf-notes-box div:not(.pdf-card-label), .pdf-notes-box td {
+      font-size: 12.5px;
+      line-height: 18px;
+      color: #515154;
+    }
+    .pdf-notes-box .pdf-card-label {
+      font-size: 11px;
+      line-height: 15px;
+      color: #6e6e73;
     }
   </style>
 </head>
@@ -728,9 +753,58 @@ const Utils = (() => {
     } catch {}
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 
+    // Wrap callout & notes blocks inside table cells to defeat iOS Safari block-text autosizing
+    iDoc.querySelectorAll('.pdf-callout, .pdf-notes-box').forEach((box) => {
+      if (box.querySelector('.pdf-box-table')) return;
+      const tbl = iDoc.createElement('table');
+      tbl.className = 'pdf-box-table';
+      const tbody = iDoc.createElement('tbody');
+      const tr = iDoc.createElement('tr');
+      const td = iDoc.createElement('td');
+      while (box.firstChild) td.appendChild(box.firstChild);
+      tr.appendChild(td);
+      tbody.appendChild(tr);
+      tbl.appendChild(tbody);
+      box.appendChild(tbl);
+    });
+
+    // Normalize any browser font-boosting so every text element matches exact target px
+    const iWin = iDoc.defaultView || window;
+    const targetTypography = [
+      ['.pdf-brand-name', 21, 25],
+      ['.pdf-doc-title', 14.5, 20],
+      ['.pdf-meta-date', 11.5, 16],
+      ['.pdf-pill', 11.5, 15],
+      ['.pdf-card-label', 11, 15],
+      ['.pdf-card-value', 13.5, 19],
+      ['.pdf-card-value-lg', 17, 22],
+      ['.pdf-callout, .pdf-callout div, .pdf-callout td', 12, 18],
+      ['.pdf-section-title', 13.5, 19],
+      ['.pdf-chart-box-title', 12, 17],
+      ['thead th', 11.5, 16],
+      ['tbody td', 12.5, 18],
+      ['tfoot td', 13.5, 19],
+      ['tfoot .pdf-accent-text', 14, 19],
+      ['.pdf-notes-box, .pdf-notes-box td, .pdf-notes-box div:not(.pdf-card-label)', 12.5, 18],
+      ['.pdf-notes-box .pdf-card-label', 11, 15],
+    ];
+    for (let pass = 0; pass < 2; pass++) {
+      targetTypography.forEach(([selector, targetFs, targetLh]) => {
+        iDoc.querySelectorAll(selector).forEach((el) => {
+          const actual = parseFloat(iWin.getComputedStyle(el).fontSize);
+          if (actual && Math.abs(actual - targetFs) > 0.35) {
+            const currentSet = parseFloat(el.style.fontSize) || targetFs;
+            const compensated = Math.max(6, (currentSet * targetFs) / actual);
+            el.style.setProperty('font-size', compensated.toFixed(2) + 'px', 'important');
+            el.style.setProperty('line-height', ((compensated / targetFs) * targetLh).toFixed(2) + 'px', 'important');
+          }
+        });
+      });
+    }
+
     // Smart row-aware pagination so no row or card is sliced across A4 boundaries
     const usableBottomMargin = 36;
-    const avoidEls = Array.from(iDoc.querySelectorAll('.pdf-avoid-break, tbody tr, tfoot tr'));
+    const avoidEls = Array.from(iDoc.querySelectorAll('.pdf-avoid-break, .pdf-table-wrap tbody tr, .pdf-table-wrap tfoot tr'));
     for (const el of avoidEls) {
       const rect = el.getBoundingClientRect();
       if (rect.height <= 0 || rect.height >= pxHeight - 80) continue;
