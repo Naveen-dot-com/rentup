@@ -472,10 +472,7 @@ layout: {
       const html = `
         <div class="pdf-header">
           <div>
-            <div class="pdf-brand-row">
-              <span class="pdf-brand-mark">R</span>
-              <span class="pdf-brand-name">RentUp</span>
-            </div>
+            ${Utils.pdfBrandRow()}
             <div class="pdf-doc-title">${esc(t('dash_title'))} — ${esc(monthLabel)}</div>
           </div>
           <div class="pdf-header-right">

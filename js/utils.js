@@ -424,6 +424,16 @@ const Utils = (() => {
     return map[_currency] || _currency;
   }
 
+  function pdfBrandRow() {
+    const homeSvg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5856d6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/>' +
+      '<path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>' +
+      '</svg>';
+    const iconUri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(homeSvg);
+    return `<div class="pdf-brand-row"><img class="pdf-brand-icon" src="${iconUri}" alt="RentUp" width="24" height="24"><span class="pdf-brand-name">RentUp</span></div>`;
+  }
+
   // ── Apple-Designed PDF Renderer (Hindi Devanagari + ₹ + Smart A4 Pagination) ──
   async function generateApplePDF(bodyHtml, filename, isLandscape = false) {
     if (typeof html2canvas === 'undefined' || !window.jspdf) {
@@ -497,22 +507,17 @@ const Utils = (() => {
       gap: 10px;
       margin-bottom: 6px;
     }
-    .pdf-brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 8px;
-      background: #5856d6;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 15px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
+    .pdf-brand-icon {
+      width: 24px;
+      height: 24px;
+      display: block;
+      flex-shrink: 0;
     }
     .pdf-brand-name {
-      font-size: 20px;
+      font-size: 21px;
       font-weight: 700;
       color: #1d1d1f;
+      letter-spacing: -0.022em;
     }
     .pdf-doc-title {
       font-size: 15px;
@@ -689,6 +694,7 @@ const Utils = (() => {
         Promise.all([
           iDoc.fonts.load('14px RentUpDevanagari').catch(() => {}),
           iDoc.fonts.ready,
+          ...Array.from(iDoc.images).map(img => img.complete ? Promise.resolve() : new Promise(res => { img.onload = res; img.onerror = res; })),
         ]),
         new Promise((r) => setTimeout(r, 2000)),
       ]);
@@ -785,7 +791,7 @@ const Utils = (() => {
     requireAuth, initSidebar, logout, confirm,
     cacheSet, cacheGet, cacheClear,
     getStatusLabel, getStatusClass,
-    pdfNum, pdfSym,
+    pdfNum, pdfSym, pdfBrandRow,
     getUserAvatar, setUserAvatar, renderUserAvatar,
     generateApplePDF,
   };
