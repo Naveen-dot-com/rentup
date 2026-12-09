@@ -9,7 +9,16 @@ const API = (() => {
 
   function getToken() { return localStorage.getItem('rentup_token'); }
   function setToken(token) { localStorage.setItem('rentup_token', token); }
-  function clearToken() { localStorage.removeItem('rentup_token'); localStorage.removeItem('rentup_user'); sessionStorage.clear(); }
+  function clearToken() {
+    localStorage.removeItem('rentup_token');
+    localStorage.removeItem('rentup_user');
+    try {
+      Object.keys(localStorage).forEach((k) => {
+        if (k.startsWith('rentup_avatar_')) localStorage.removeItem(k);
+      });
+    } catch {}
+    sessionStorage.clear();
+  }
   function getUser() { try { return JSON.parse(localStorage.getItem('rentup_user')); } catch { return null; } }
   function setUser(user) { localStorage.setItem('rentup_user', JSON.stringify(user)); }
 

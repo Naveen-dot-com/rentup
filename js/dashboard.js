@@ -31,8 +31,8 @@ $(function () {
   async function loadFilters() {
     try {
       const [pRes, rRes] = await Promise.all([API.getProperties(), API.getRooms()]);
-      pRes.data.forEach(p => $('#chart-property').append(`<option value="${p.id}">${p.name}</option>`));
-      rRes.data.forEach(r => $('#chart-room').append(`<option value="${r.id}">${r.name} (${r.property_name})</option>`));
+      pRes.data.forEach(p => $('#chart-property').append(`<option value="${Number(p.id)}">${Utils.escapeHtml(p.name)}</option>`));
+      rRes.data.forEach(r => $('#chart-room').append(`<option value="${Number(r.id)}">${Utils.escapeHtml(r.name)} (${Utils.escapeHtml(r.property_name)})</option>`));
     } catch {}
   }
 
@@ -207,8 +207,8 @@ function updateStaticChartUI(key, chart) {
 
       return `
         <span>
-          <i style="background:${color}"></i>
-          ${ds.label || ''}
+          <i style="background:${Utils.escapeHtml(color)}"></i>
+          ${Utils.escapeHtml(ds.label || '')}
         </span>
       `;
     }).join('');
@@ -219,8 +219,8 @@ function updateStaticChartUI(key, chart) {
       const y = chart.scales.y.getPixelForValue(tick.value);
 
       return `
-        <span style="top:${y}px">
-          ${tick.label}
+        <span style="top:${Number(y)}px">
+          ${Utils.escapeHtml(tick.label)}
         </span>
       `;
     }).join('');
@@ -366,14 +366,15 @@ layout: {
 
   function renderRecentBills(bills) {
     const body = $('#recent-body');
-    if (!bills.length) { body.html('<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">' + t('dash_no_bills') + '</td></tr>'); return; }
+    const esc = Utils.escapeHtml;
+    if (!bills.length) { body.html('<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted)">' + esc(t('dash_no_bills')) + '</td></tr>'); return; }
     body.html(bills.map(b => `<tr>
-      <td data-label="${t('th_tenant')}" style="font-weight:600">${b.tenant_name || '-'}</td>
-      <td data-label="${t('th_room')}">${b.room_name}</td>
-      <td data-label="${t('th_property')}">${b.property_name}</td>
-      <td data-label="${t('th_month')}">${Utils.formatMonth(b.month)}</td>
-      <td data-label="${t('th_total')}" class="amt-cell">${Utils.formatCurrency(b.total_amount)}</td>
-      <td data-label="${t('th_status')}"><span class="badge ${Utils.getStatusClass(b.is_paid)}">${Utils.getStatusLabel(b.is_paid)}</span></td>
+      <td data-label="${esc(t('th_tenant'))}" style="font-weight:600">${esc(b.tenant_name || '-')}</td>
+      <td data-label="${esc(t('th_room'))}">${esc(b.room_name)}</td>
+      <td data-label="${esc(t('th_property'))}">${esc(b.property_name)}</td>
+      <td data-label="${esc(t('th_month'))}">${esc(Utils.formatMonth(b.month))}</td>
+      <td data-label="${esc(t('th_total'))}" class="amt-cell">${esc(Utils.formatCurrency(b.total_amount))}</td>
+      <td data-label="${esc(t('th_status'))}"><span class="badge ${Utils.getStatusClass(b.is_paid)}">${esc(Utils.getStatusLabel(b.is_paid))}</span></td>
     </tr>`).join(''));
   }
 

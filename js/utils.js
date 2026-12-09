@@ -79,7 +79,11 @@ const Utils = (() => {
       .replace(/'/g, '&#39;');
   }
 
-  function setCurrency(c) { _currency = c; localStorage.setItem('rentup_currency', c); }
+  function setCurrency(c) {
+    const valid = CURRENCY_SYMBOLS[c] ? c : 'INR';
+    _currency = valid;
+    localStorage.setItem('rentup_currency', valid);
+  }
   function getCurrencySymbol() { return CURRENCY_SYMBOLS[_currency] || _currency; }
   function formatCurrency(amount) { return getCurrencySymbol() + ' ' + parseFloat(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
   function formatCurrencyNum(amount) { return parseFloat(amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 2 }); }
@@ -107,6 +111,11 @@ const Utils = (() => {
   function requireAuth() { if (!API.getToken()) { window.location.href = 'index.html'; return false; } return true; }
 
   // ── User Display Photo Helpers ──
+  const SAFE_AVATAR_RE = /^data:image\/(jpeg|jpg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i;
+  function isSafeAvatarUrl(url) {
+    return typeof url === 'string' && SAFE_AVATAR_RE.test(url) && url.length <= 262144;
+  }
+
   function getAvatarStorageKey() {
     const user = API.getUser();
     const id = user && (user.email || user.id || user.name) ? String(user.email || user.id || user.name).toLowerCase() : 'default';
@@ -115,19 +124,23 @@ const Utils = (() => {
 
   function getUserAvatar() {
     const user = API.getUser();
-    if (user && user.avatar) return user.avatar;
-    try { return localStorage.getItem(getAvatarStorageKey()) || ''; } catch { return ''; }
+    if (user && isSafeAvatarUrl(user.avatar)) return user.avatar;
+    try {
+      const stored = localStorage.getItem(getAvatarStorageKey()) || '';
+      return isSafeAvatarUrl(stored) ? stored : '';
+    } catch { return ''; }
   }
 
   function setUserAvatar(dataUrl) {
+    const safeUrl = isSafeAvatarUrl(dataUrl) ? dataUrl : '';
     const key = getAvatarStorageKey();
     const user = API.getUser();
     try {
-      if (dataUrl) localStorage.setItem(key, dataUrl);
+      if (safeUrl) localStorage.setItem(key, safeUrl);
       else localStorage.removeItem(key);
     } catch {}
     if (user) {
-      if (dataUrl) user.avatar = dataUrl;
+      if (safeUrl) user.avatar = safeUrl;
       else delete user.avatar;
       API.setUser(user);
     }
@@ -334,7 +347,8 @@ const Utils = (() => {
       const btn = $('#btn-save-password');
       btn.prop('disabled', true).text(t('profile_password_updating'));
       try {
-        await API.changePassword({ current_password: currentPassword, new_password: newPassword });
+        const res = await API.changePassword({ current_password: currentPassword, new_password: newPassword });
+        if (res && res.token) API.setToken(res.token);
         showToast(t('profile_password_updated'), 'success');
         $('#profile-password-form')[0].reset();
         $('#profile-modal').removeClass('active');

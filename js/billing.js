@@ -16,9 +16,14 @@ $(function () {
   const monthNames = getLang() === 'hi' ? ['जनवरी','फरवरी','मार्च','अप्रैल','मई','जून','जुलाई','अगस्त','सितंबर','अक्टूबर','नवंबर','दिसंबर'] : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   monthNames.forEach((m, i) => $('#filter-month-num').append(`<option value="${String(i+1).padStart(2,'0')}">${m}</option>`));
 
+  const safeExcelCell = (v) => {
+    const s = String(v ?? '');
+    return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  };
+
   async function loadSettings() { try { const r = await API.getSettings(); Utils.setCurrency(r.data.currency || 'INR'); } catch {} }
   async function loadProperties() {
-    try { const r = await API.getProperties(); allProperties = r.data; const f = $('#filter-property'), m = $('#bill-property'); f.find('option:not(:first)').remove(); m.find('option:not(:first)').remove(); r.data.forEach(p => { f.append(`<option value="${p.id}">${p.name}</option>`); m.append(`<option value="${p.id}">${p.name}</option>`); }); } catch {}
+    try { const r = await API.getProperties(); allProperties = r.data; const f = $('#filter-property'), m = $('#bill-property'); f.find('option:not(:first)').remove(); m.find('option:not(:first)').remove(); r.data.forEach(p => { const opt = `<option value="${Number(p.id)}">${Utils.escapeHtml(p.name)}</option>`; f.append(opt); m.append(opt); }); } catch {}
   }
   async function loadRooms() { try { const r = await API.getRooms(); allRooms = r.data; } catch {} }
 
@@ -53,28 +58,40 @@ $(function () {
 
   function renderBills(bills) {
     const body = $('#bills-body');
-    if (!bills.length) { body.html('<tr><td colspan="11" class="empty-state" style="padding:36px"><div class="e-icon"><i data-lucide="receipt"></i></div><p>'+t('dash_no_bills')+'</p></td></tr>'); lucide.createIcons(); return; }
+    const esc = Utils.escapeHtml;
+    if (!bills.length) { body.html('<tr><td colspan="12" class="empty-state" style="padding:36px"><div class="e-icon"><i data-lucide="receipt"></i></div><p>'+esc(t('dash_no_bills'))+'</p></td></tr>'); lucide.createIcons(); return; }
     body.html(bills.map(b => `<tr>
-      <td data-label="${t('th_tenant')}" style="font-weight:600">${b.tenant_name || '-'}</td>
-      <td data-label="${t('th_room')}">${b.room_name}</td>
-      <td data-label="${t('th_property')}">${b.property_name}</td>
-      <td data-label="${t('th_month')}">${Utils.formatMonth(b.month)}</td>
-      <td data-label="${t('th_rent')}" class="amt-cell">${Utils.formatCurrency(b.rent_amount)}</td>
-      <td data-label="${t('th_elec_units')}">${b.electricity_units}</td>
-      <td data-label="${t('th_elec_amount')}" class="amt-cell">${Utils.formatCurrency(b.electricity_amount)}</td>
-      <td data-label="${t('th_gas_units')}">${b.gas_units || 0}</td>
-      <td data-label="${t('th_gas')}" class="amt-cell">${Utils.formatCurrency(b.gas_amount)}</td>
-      <td data-label="${t('th_total')}" class="amt-cell total-value">${Utils.formatCurrency(b.total_amount)}</td>
-      <td data-label="${t('th_status')}"><button class="badge ${Utils.getStatusClass(b.is_paid)} status-toggle" onclick="cycleStatus(${b.id})">${Utils.getStatusLabel(b.is_paid)}</button></td>
-      <td data-label="${t('th_actions')}" style="white-space:nowrap;justify-content:flex-end;gap:4px">
-        <button class="btn btn-icon btn-secondary btn-sm" onclick="editBill(${b.id})" title="${t('edit')}"><i data-lucide="pencil"></i></button>
-        <button class="btn btn-icon btn-danger btn-sm" onclick="deleteBill(${b.id})" title="${t('delete')}"><i data-lucide="trash-2"></i></button>
-        <button class="btn btn-icon btn-secondary btn-sm" onclick="exportSinglePDF(${b.id})" title="PDF"><i data-lucide="file-text"></i></button>
-        <button class="btn btn-icon btn-secondary btn-sm" onclick="exportSingleExcel(${b.id})" title="Excel"><i data-lucide="file-spreadsheet"></i></button>
+      <td data-label="${esc(t('th_tenant'))}" style="font-weight:600">${esc(b.tenant_name || '-')}</td>
+      <td data-label="${esc(t('th_room'))}">${esc(b.room_name)}</td>
+      <td data-label="${esc(t('th_property'))}">${esc(b.property_name)}</td>
+      <td data-label="${esc(t('th_month'))}">${esc(Utils.formatMonth(b.month))}</td>
+      <td data-label="${esc(t('th_rent'))}" class="amt-cell">${esc(Utils.formatCurrency(b.rent_amount))}</td>
+      <td data-label="${esc(t('th_elec_units'))}">${Number(b.electricity_units || 0)}</td>
+      <td data-label="${esc(t('th_elec_amount'))}" class="amt-cell">${esc(Utils.formatCurrency(b.electricity_amount))}</td>
+      <td data-label="${esc(t('th_gas_units'))}">${Number(b.gas_units || 0)}</td>
+      <td data-label="${esc(t('th_gas'))}" class="amt-cell">${esc(Utils.formatCurrency(b.gas_amount))}</td>
+      <td data-label="${esc(t('th_total'))}" class="amt-cell total-value">${esc(Utils.formatCurrency(b.total_amount))}</td>
+      <td data-label="${esc(t('th_status'))}"><button type="button" class="badge ${Utils.getStatusClass(b.is_paid)} status-toggle" data-action="status" data-id="${Number(b.id)}">${esc(Utils.getStatusLabel(b.is_paid))}</button></td>
+      <td data-label="${esc(t('th_actions'))}" style="white-space:nowrap;justify-content:flex-end;gap:4px">
+        <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="edit" data-id="${Number(b.id)}" title="${esc(t('edit'))}"><i data-lucide="pencil"></i></button>
+        <button type="button" class="btn btn-icon btn-danger btn-sm" data-action="delete" data-id="${Number(b.id)}" title="${esc(t('delete'))}"><i data-lucide="trash-2"></i></button>
+        <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="pdf" data-id="${Number(b.id)}" title="PDF"><i data-lucide="file-text"></i></button>
+        <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="excel" data-id="${Number(b.id)}" title="Excel"><i data-lucide="file-spreadsheet"></i></button>
       </td>
     </tr>`).join(''));
     lucide.createIcons();
   }
+
+  $('#bills-body').on('click', '[data-action]', function () {
+    const action = $(this).data('action');
+    const id = Number($(this).data('id'));
+    if (!id) return;
+    if (action === 'status') window.cycleStatus(id);
+    else if (action === 'edit') window.editBill(id);
+    else if (action === 'delete') window.deleteBill(id);
+    else if (action === 'pdf') window.exportSinglePDF(id);
+    else if (action === 'excel') window.exportSingleExcel(id);
+  });
 
   // Column sorting
   $('#bills-table thead th[data-sort]').on('click', function () {
@@ -92,7 +109,7 @@ $(function () {
     });
   });
 
-  $('#bill-property').on('change', function () { const pid = $(this).val(); const rs = $('#bill-room'); rs.find('option:not(:first)').remove(); if (!pid) return; allRooms.filter(r => String(r.property_id) === String(pid)).forEach(r => rs.append(`<option value="${r.id}">${r.name}${r.tenant_name ? ' (' + r.tenant_name + ')' : ''}</option>`)); });
+  $('#bill-property').on('change', function () { const pid = $(this).val(); const rs = $('#bill-room'); rs.find('option:not(:first)').remove(); if (!pid) return; allRooms.filter(r => String(r.property_id) === String(pid)).forEach(r => rs.append(`<option value="${Number(r.id)}">${Utils.escapeHtml(r.name)}${r.tenant_name ? ' (' + Utils.escapeHtml(r.tenant_name) + ')' : ''}</option>`)); });
   $('#filter-year, #filter-month-num, #filter-property').on('change', loadBills);
  // $('#btn-add-bill').on('click', function () { $('#bill-id').val(''); $('#bill-modal-title').text(t('bill_new_title')); $('#bill-form')[0].reset(); $('#bill-month').val(Utils.getCurrentMonth()); $('#bill-room').find('option:not(:first)').remove(); $('#bill-modal').addClass('active'); });
 $('#btn-add-bill').on('click', function () {
@@ -265,7 +282,7 @@ $('#btn-add-bill').on('click', function () {
   window.exportSingleExcel = function (id) {
     const b = currentBills.find(x => x.id === id); if (!b) return;
     const sym = Utils.getCurrencySymbol();
-    const data = [{ [t('th_tenant')]: b.tenant_name || '-', [t('th_room')]: b.room_name, [t('th_property')]: b.property_name, [t('th_month')]: Utils.formatMonth(b.month), [t('th_rent')]: sym + ' ' + b.rent_amount, [t('th_elec_units')]: b.electricity_units, [t('th_elec_amount')]: sym + ' ' + b.electricity_amount, [t('th_gas_units')]: b.gas_units || 0, [t('th_gas')]: sym + ' ' + b.gas_amount, [t('th_total')]: sym + ' ' + b.total_amount, [t('th_status')]: Utils.getStatusLabel(b.is_paid), 'Generated On': new Date().toLocaleString() }];
+    const data = [{ [t('th_tenant')]: safeExcelCell(b.tenant_name || '-'), [t('th_room')]: safeExcelCell(b.room_name), [t('th_property')]: safeExcelCell(b.property_name), [t('th_month')]: Utils.formatMonth(b.month), [t('th_rent')]: sym + ' ' + b.rent_amount, [t('th_elec_units')]: b.electricity_units, [t('th_elec_amount')]: sym + ' ' + b.electricity_amount, [t('th_gas_units')]: b.gas_units || 0, [t('th_gas')]: sym + ' ' + b.gas_amount, [t('th_total')]: sym + ' ' + b.total_amount, [t('th_status')]: Utils.getStatusLabel(b.is_paid), 'Generated On': new Date().toLocaleString() }];
     const ws = XLSX.utils.json_to_sheet(data); 
     ws['!cols'] = [{wch: 20}, {wch: 15}, {wch: 25}, {wch: 12}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 12}, {wch: 20}];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, t('nav_billing'));
@@ -359,7 +376,7 @@ $('#btn-add-bill').on('click', function () {
   $('#btn-export-all-excel').on('click', function () {
     if (!currentBills.length) { Utils.showToast(t('bill_no_bills_export'), 'error'); return; }
     const sym = Utils.getCurrencySymbol();
-    const data = currentBills.map(b => ({ [t('th_tenant')]: b.tenant_name || '-', [t('th_room')]: b.room_name, [t('th_property')]: b.property_name, [t('th_month')]: Utils.formatMonth(b.month), [t('th_rent')]: sym + ' ' + b.rent_amount, [t('th_elec_units')]: b.electricity_units, [t('th_elec_amount')]: sym + ' ' + b.electricity_amount, [t('th_gas_units')]: b.gas_units || 0, [t('th_gas')]: sym + ' ' + b.gas_amount, [t('th_total')]: sym + ' ' + b.total_amount, [t('th_status')]: Utils.getStatusLabel(b.is_paid) }));
+    const data = currentBills.map(b => ({ [t('th_tenant')]: safeExcelCell(b.tenant_name || '-'), [t('th_room')]: safeExcelCell(b.room_name), [t('th_property')]: safeExcelCell(b.property_name), [t('th_month')]: Utils.formatMonth(b.month), [t('th_rent')]: sym + ' ' + b.rent_amount, [t('th_elec_units')]: b.electricity_units, [t('th_elec_amount')]: sym + ' ' + b.electricity_amount, [t('th_gas_units')]: b.gas_units || 0, [t('th_gas')]: sym + ' ' + b.gas_amount, [t('th_total')]: sym + ' ' + b.total_amount, [t('th_status')]: Utils.getStatusLabel(b.is_paid) }));
     const ws = XLSX.utils.json_to_sheet(data);
     ws['!cols'] = [{wch: 20}, {wch: 15}, {wch: 25}, {wch: 12}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 15}, {wch: 12}];
     const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, t('nav_billing'));

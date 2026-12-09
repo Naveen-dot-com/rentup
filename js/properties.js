@@ -13,11 +13,14 @@ $(function () {
   $('#property-address').attr('placeholder', t('prop_address_ph'));
   $('#property-elec-rate').attr('placeholder', t('prop_elec_rate_ph'));
 
+  let allProperties = [];
+
   async function loadProperties() {
     const cached = Utils.cacheGet('properties');
-    if (cached) render(cached);
+    if (cached) { allProperties = cached; render(cached); }
     try {
       const res = await API.getProperties();
+      allProperties = res.data;
       render(res.data);
       Utils.cacheSet('properties', res.data);
     } catch (e) {
@@ -36,7 +39,7 @@ $(function () {
   function render(properties) {
     const grid = $('#properties-grid');
     if (!properties.length) {
-      grid.html(`<div class="empty-state"><div class="e-icon"><i data-lucide="building-2"></i></div><h3>${t('prop_no_properties')}</h3><p>${t('prop_no_properties_desc')}</p></div>`);
+      grid.html(`<div class="empty-state"><div class="e-icon"><i data-lucide="building-2"></i></div><h3>${Utils.escapeHtml(t('prop_no_properties'))}</h3><p>${Utils.escapeHtml(t('prop_no_properties_desc'))}</p></div>`);
       lucide.createIcons();
       return;
     }
@@ -44,24 +47,33 @@ $(function () {
       <div class="item-card glass slide-up">
         <div class="card-header">
           <div>
-            <div class="card-title">${p.name}</div>
-            <div class="card-subtitle">${p.address || ''}</div>
+            <div class="card-title">${Utils.escapeHtml(p.name)}</div>
+            <div class="card-subtitle">${Utils.escapeHtml(p.address || '')}</div>
           </div>
           <div class="card-actions">
-            <button class="btn btn-icon btn-secondary btn-sm" onclick="editProperty(${p.id}, '${p.name.replace(/'/g, "\\'")}', '${(p.address || '').replace(/'/g, "\\'")}', ${p.electricity_rate || 35})" title="${t('edit')}"><i data-lucide="pencil"></i></button>
-            <button class="btn btn-icon btn-danger btn-sm" onclick="deleteProperty(${p.id}, '${p.name.replace(/'/g, "\\'")}')" title="${t('delete')}"><i data-lucide="trash-2"></i></button>
+            <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="edit" data-id="${Number(p.id)}" title="${Utils.escapeHtml(t('edit'))}"><i data-lucide="pencil"></i></button>
+            <button type="button" class="btn btn-icon btn-danger btn-sm" data-action="delete" data-id="${Number(p.id)}" title="${Utils.escapeHtml(t('delete'))}"><i data-lucide="trash-2"></i></button>
           </div>
         </div>
         <div class="card-body">
           <div class="card-meta">
-            <span class="badge badge-accent"><i data-lucide="door-open" style="width:12px;height:12px;margin-right:4px"></i> ${p.room_count || 0} ${t('prop_rooms_count')}</span>
-            <span class="badge badge-warning"><i data-lucide="zap" style="width:12px;height:12px;margin-right:4px"></i> ${p.electricity_rate || 35} ${t('per_unit')}</span>
+            <span class="badge badge-accent"><i data-lucide="door-open" style="width:12px;height:12px;margin-right:4px"></i> ${Number(p.room_count || 0)} ${Utils.escapeHtml(t('prop_rooms_count'))}</span>
+            <span class="badge badge-warning"><i data-lucide="zap" style="width:12px;height:12px;margin-right:4px"></i> ${Number(p.electricity_rate || 35)} ${Utils.escapeHtml(t('per_unit'))}</span>
           </div>
         </div>
       </div>
     `).join(''));
     lucide.createIcons();
   }
+
+  $('#properties-grid').on('click', '[data-action]', function () {
+    const action = $(this).data('action');
+    const id = Number($(this).data('id'));
+    const p = allProperties.find(x => Number(x.id) === id);
+    if (!p) return;
+    if (action === 'edit') window.editProperty(p.id, p.name, p.address || '', p.electricity_rate || 35);
+    else if (action === 'delete') window.deleteProperty(p.id, p.name);
+  });
 
   $('#btn-add-property').on('click', function () {
     $('#property-id').val('');

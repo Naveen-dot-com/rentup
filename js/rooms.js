@@ -21,7 +21,7 @@ $(function () {
     } catch {}
   })();
 
-  let allProperties = [];
+  let allProperties = [], currentRooms = [];
 
   async function loadProperties() {
     const cached = Utils.cacheGet('properties');
@@ -41,8 +41,10 @@ $(function () {
     filter.find('option:not(:first)').remove();
     modal.find('option:not(:first)').remove();
     props.forEach(p => {
-      filter.append(`<option value="${p.id}">${p.name}</option>`);
-      modal.append(`<option value="${p.id}">${p.name}</option>`);
+      const safeId = Number(p.id);
+      const safeName = Utils.escapeHtml(p.name);
+      filter.append(`<option value="${safeId}">${safeName}</option>`);
+      modal.append(`<option value="${safeId}">${safeName}</option>`);
     });
   }
 
@@ -50,9 +52,10 @@ $(function () {
     const propId = $('#filter-property').val();
     const cacheKey = 'rooms_' + propId;
     const cached = Utils.cacheGet(cacheKey);
-    if (cached) render(cached);
+    if (cached) { currentRooms = cached; render(cached); }
     try {
       const res = await API.getRooms(propId);
+      currentRooms = res.data;
       render(res.data);
       Utils.cacheSet(cacheKey, res.data);
     } catch (e) {
@@ -71,7 +74,7 @@ $(function () {
   function render(rooms) {
     const grid = $('#rooms-grid');
     if (!rooms.length) {
-      grid.html(`<div class="empty-state"><div class="e-icon"><i data-lucide="door-open"></i></div><h3>${t('room_no_rooms')}</h3><p>${t('room_no_rooms_desc')}</p></div>`);
+      grid.html(`<div class="empty-state"><div class="e-icon"><i data-lucide="door-open"></i></div><h3>${Utils.escapeHtml(t('room_no_rooms'))}</h3><p>${Utils.escapeHtml(t('room_no_rooms_desc'))}</p></div>`);
       lucide.createIcons();
       return;
     }
@@ -79,27 +82,36 @@ $(function () {
       <div class="item-card glass slide-up">
         <div class="card-header">
           <div>
-            <div class="card-title">${r.name}</div>
-            <div class="card-subtitle">${r.property_name}</div>
+            <div class="card-title">${Utils.escapeHtml(r.name)}</div>
+            <div class="card-subtitle">${Utils.escapeHtml(r.property_name)}</div>
           </div>
           <div class="card-actions">
-            <button class="btn btn-icon btn-secondary btn-sm" onclick="editRoom(${JSON.stringify(r).replace(/"/g, '&quot;')})" title="${t('edit')}"><i data-lucide="pencil"></i></button>
-            <button class="btn btn-icon btn-danger btn-sm" onclick="deleteRoom(${r.id}, '${r.name.replace(/'/g, "\\'")}')" title="${t('delete')}"><i data-lucide="trash-2"></i></button>
+            <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="edit" data-id="${Number(r.id)}" title="${Utils.escapeHtml(t('edit'))}"><i data-lucide="pencil"></i></button>
+            <button type="button" class="btn btn-icon btn-danger btn-sm" data-action="delete" data-id="${Number(r.id)}" title="${Utils.escapeHtml(t('delete'))}"><i data-lucide="trash-2"></i></button>
           </div>
         </div>
         <div class="card-body">
           <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:8px 10px;border-radius:8px;background:${r.tenant_name ? 'var(--success-bg)' : 'var(--warning-bg)'}">
             <i data-lucide="user" style="width:16px;height:16px;color:${r.tenant_name ? 'var(--success)' : 'var(--warning)'}"></i>
-            <span style="font-weight:600;font-size:0.9rem;color:${r.tenant_name ? 'var(--success)' : 'var(--warning)'}">${r.tenant_name || t('room_no_tenant')}</span>
+            <span style="font-weight:600;font-size:0.9rem;color:${r.tenant_name ? 'var(--success)' : 'var(--warning)'}">${Utils.escapeHtml(r.tenant_name || t('room_no_tenant'))}</span>
           </div>
           <div class="card-meta">
-            <span class="badge badge-accent">${Utils.formatCurrency(r.default_rent)} ${t('room_per_month')}</span>
+            <span class="badge badge-accent">${Utils.escapeHtml(Utils.formatCurrency(r.default_rent))} ${Utils.escapeHtml(t('room_per_month'))}</span>
           </div>
         </div>
       </div>
     `).join(''));
     lucide.createIcons();
   }
+
+  $('#rooms-grid').on('click', '[data-action]', function () {
+    const action = $(this).data('action');
+    const id = Number($(this).data('id'));
+    const r = currentRooms.find(x => Number(x.id) === id);
+    if (!r) return;
+    if (action === 'edit') window.editRoom(r);
+    else if (action === 'delete') window.deleteRoom(r.id, r.name);
+  });
 
   $('#filter-property').on('change', loadRooms);
 

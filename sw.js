@@ -1,5 +1,5 @@
 // RentUp v2 — Service Worker
-const CACHE_NAME = 'rentup-v34';
+const CACHE_NAME = 'rentup-v35';
 const ASSETS = [
   './',
   './index.html',
@@ -8,17 +8,17 @@ const ASSETS = [
   './properties.html',
   './rooms.html',
   './settings.html',
-  './css/style.css?v=34',
-  './js/i18n.js?v=34',
-  './js/api.js?v=34',
-  './js/utils.js?v=34',
-  './js/fluid.js?v=34',
-  './js/auth.js?v=34',
-  './js/dashboard.js?v=34',
-  './js/billing.js?v=34',
-  './js/properties.js?v=34',
-  './js/rooms.js?v=34',
-  './js/settings.js?v=34',
+  './css/style.css?v=35',
+  './js/i18n.js?v=35',
+  './js/api.js?v=35',
+  './js/utils.js?v=35',
+  './js/fluid.js?v=35',
+  './js/auth.js?v=35',
+  './js/dashboard.js?v=35',
+  './js/billing.js?v=35',
+  './js/properties.js?v=35',
+  './js/rooms.js?v=35',
+  './js/settings.js?v=35',
   './manifest.json',
   './icon.svg',
   './icon.png',
@@ -52,6 +52,7 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   if (!e.request.url.startsWith(self.location.origin)) return;
   if (e.request.url.includes('/api/')) return;
+  if (e.request.headers.get('Authorization')) return;
   e.respondWith(
     fetch(e.request).then(res => {
       if (res && res.ok) {
