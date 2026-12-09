@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>RentUp — Billing</title>
   <meta name="description" content="Generate and manage monthly bills for your rental properties.">
-  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#6c5ce7"><meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
   <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('rentup_theme')||'light');</script>
   <link rel="stylesheet" href="css/style.css">
@@ -13,9 +14,9 @@
 <body>
   <div class="bg-mesh"></div>
   <div class="app-layout">
-    <div class="hamburger" id="sidebar-toggle">
+    <button type="button" class="hamburger" id="sidebar-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
       <span></span><span></span><span></span>
-    </div>
+    </button>
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand"><i data-lucide="home"></i> <span>RentUp</span></div>
@@ -26,16 +27,16 @@
         <a href="rooms.html" class="nav-link" data-page="rooms"><i data-lucide="door-open"></i> <span data-i18n="nav_rooms">Rooms</span></a>
         <a href="settings.html" class="nav-link" data-page="settings"><i data-lucide="settings"></i> <span data-i18n="nav_settings">Settings</span></a>
       </nav>
-      <div class="nav-bottom"><div class="user-info"><div class="user-avatar">U</div><div><div class="user-name">User</div><div class="user-email">user@email.com</div></div></div><button class="nav-link" onclick="Utils.logout()"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
+      <div class="nav-bottom"><div class="user-info"><div class="user-avatar">U</div><div><div class="user-name">User</div><div class="user-email">user@email.com</div></div></div><button type="button" class="nav-link" onclick="Utils.logout()"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
     </aside>
     <main class="main-content">
-      <div class="top-bar"><button class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme"><i data-lucide="moon"></i></button><button class="top-bar-btn" id="btn-toggle-lang" title="Language">हि</button></div>
+      <div class="top-bar"><button type="button" class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme"><i data-lucide="moon"></i></button><button type="button" class="top-bar-btn" id="btn-toggle-lang" title="Language" aria-label="Switch language">हि</button></div>
       <div class="page-header">
         <div><h1 data-i18n="nav_billing">Billing</h1><p class="subtitle" data-i18n="dash_billing_subtitle">Generate and manage monthly bills</p></div>
         <div class="actions-row" style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-secondary btn-sm" id="btn-export-all-pdf"><i data-lucide="file-text"></i> <span data-i18n="bill_export_all_pdf">Export All PDF</span></button>
-          <button class="btn btn-secondary btn-sm" id="btn-export-all-excel"><i data-lucide="file-spreadsheet"></i> <span data-i18n="bill_export_all_excel">Export All Excel</span></button>
-          <button class="btn btn-primary btn-sm" id="btn-add-bill"><i data-lucide="plus"></i> <span data-i18n="bill_new">New Bill</span></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all-pdf"><i data-lucide="file-text"></i> <span data-i18n="bill_export_all_pdf">Export All PDF</span></button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-export-all-excel"><i data-lucide="file-spreadsheet"></i> <span data-i18n="bill_export_all_excel">Export All Excel</span></button>
+          <button type="button" class="btn btn-primary btn-sm" id="btn-add-bill"><i data-lucide="plus"></i> <span data-i18n="bill_new">New Bill</span></button>
         </div>
       </div>
       <!-- Global Filters -->
@@ -71,7 +72,7 @@
       <!-- Bill Modal -->
       <div class="modal-overlay" id="bill-modal">
         <div class="modal glass-static">
-          <div class="modal-header"><h2 id="bill-modal-title" data-i18n="bill_new_title">New Bill</h2><button class="modal-close" onclick="$('#bill-modal').removeClass('active')">✕</button></div>
+          <div class="modal-header"><h2 id="bill-modal-title" data-i18n="bill_new_title">New Bill</h2><button type="button" class="modal-close" aria-label="Close" onclick="$('#bill-modal').removeClass('active')">✕</button></div>
           <form id="bill-form">
             <input type="hidden" id="bill-id">
             <div class="form-group"><label data-i18n="th_property">Property</label><select id="bill-property" class="form-control" required><option value="" data-i18n="bill_select_property">Select property</option></select></div>
@@ -99,6 +100,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/api.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/fluid.js"></script>
   <script src="js/billing.js"></script>
 </body>
 </html>

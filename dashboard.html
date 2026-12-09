@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>RentUp — Dashboard</title>
   <meta name="description" content="Dashboard — View your rental property statistics and revenue charts.">
-  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#6c5ce7"><meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="manifest.json"><meta name="theme-color" content="#f5f5f7"><meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
   <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('rentup_theme')||'light');</script>
   <link rel="stylesheet" href="css/style.css">
@@ -13,9 +14,9 @@
 <body>
   <div class="bg-mesh"></div>
   <div class="app-layout">
-    <div class="hamburger" id="sidebar-toggle">
+    <button type="button" class="hamburger" id="sidebar-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="sidebar">
       <span></span><span></span><span></span>
-    </div>
+    </button>
     <div class="sidebar-overlay" id="sidebar-overlay"></div>
     <aside class="sidebar" id="sidebar">
       <div class="brand"><i data-lucide="home"></i> <span>RentUp</span></div>
@@ -26,13 +27,13 @@
         <a href="rooms.html" class="nav-link" data-page="rooms"><i data-lucide="door-open"></i> <span data-i18n="nav_rooms">Rooms</span></a>
         <a href="settings.html" class="nav-link" data-page="settings"><i data-lucide="settings"></i> <span data-i18n="nav_settings">Settings</span></a>
       </nav>
-      <div class="nav-bottom"><div class="user-info"><div class="user-avatar">U</div><div><div class="user-name">User</div><div class="user-email">user@email.com</div></div></div><button class="nav-link" onclick="Utils.logout()"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
+      <div class="nav-bottom"><div class="user-info"><div class="user-avatar">U</div><div><div class="user-name">User</div><div class="user-email">user@email.com</div></div></div><button type="button" class="nav-link" onclick="Utils.logout()"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
     </aside>
     <main class="main-content">
-      <div class="top-bar"><button class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme"><i data-lucide="moon"></i></button><button class="top-bar-btn" id="btn-toggle-lang" title="Language">हि</button></div>
+      <div class="top-bar"><button type="button" class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme"><i data-lucide="moon"></i></button><button type="button" class="top-bar-btn" id="btn-toggle-lang" title="Language" aria-label="Switch language">हि</button></div>
       <div class="page-header">
         <div><h1 data-i18n="dash_title">Dashboard</h1><p class="subtitle" data-i18n="dash_subtitle">Welcome back! Here's your overview.</p></div>
-        <button class="btn btn-secondary btn-sm" id="btn-dash-pdf"><i data-lucide="file-text"></i> <span data-i18n="dash_download_pdf">Download Report</span></button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-dash-pdf"><i data-lucide="file-text"></i> <span data-i18n="dash_download_pdf">Download Report</span></button>
       </div>
       <div class="stats-grid" id="stats-grid">
         <div class="stat-card glass slide-up"><div class="stat-icon purple"><i data-lucide="building-2"></i></div><div class="stat-value" id="stat-properties">--</div><div class="stat-label" data-i18n="dash_properties">Properties</div></div>
@@ -46,7 +47,7 @@
         <select id="chart-year" class="form-control" style="width:110px"></select>
         <select id="chart-property" class="form-control"><option value="">All Properties</option></select>
         <select id="chart-room" class="form-control"><option value="">All Rooms</option></select>
-        <button class="btn btn-secondary btn-sm" id="btn-reset-charts" style="margin-left:auto"><i data-lucide="rotate-ccw"></i> <span data-i18n="dash_reset_charts">Reset All</span></button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btn-reset-charts" style="margin-left:auto"><i data-lucide="rotate-ccw"></i> <span data-i18n="dash_reset_charts">Reset All</span></button>
       </div>
       <!-- <div class="charts-grid">
         <div class="chart-card glass-static"><h3 style="margin:0 0 8px;font-size:0.85rem;color:var(--text-muted)" data-i18n="dash_revenue_chart">Monthly Breakdown</h3><div class="chart-container" style="position:relative;height:calc(100% - 24px);width:100%"><canvas id="chart-revenue"></canvas></div></div>
@@ -168,6 +169,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/api.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/fluid.js"></script>
   <script src="js/dashboard.js"></script>
 </body>
 </html>

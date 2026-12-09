@@ -77,13 +77,11 @@ $(function () {
     const { ctx } = chart;
     const isCurrency = chart.canvas.id !== 'chart-elec';
     const textColor = document.documentElement.getAttribute('data-theme') === 'dark'
-      ? '#f0f0f5'
-      : '#555577';
+      ? '#f5f5f7'
+      : '#515154';
 
     ctx.save();
-   // ctx.font = '600 10px Inter, sans-serif';
-    ctx.font = '600 9px Inter, sans-serif';
-    //ctx.textAlign = 'center';
+    ctx.font = '600 10px -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
     
 
     chart.data.datasets.forEach((dataset, datasetIndex) => {
@@ -249,15 +247,19 @@ document.querySelectorAll('.chart-scroll').forEach(scroll => {
 });
     
     const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const gridColor = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
-    const textColor = isDark ? '#9c9cb5' : '#555577';
+    const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+    const textColor = isDark ? '#b4b4bb' : '#515154';
+    const rentColor = isDark ? '#7573f5' : '#5856d6';
+    const elecColor = isDark ? '#32d4c2' : '#00a896';
+    const gasColor = isDark ? '#ffd60a' : '#f59f00';
   //  const commonOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: textColor, font: { family: 'Inter', size: 11 } } } }, scales: { x: { grid: { display: false }, ticks: { color: textColor, font: { size: 10 } } }, y: { grid: { color: gridColor }, ticks: { color: textColor, font: { size: 10 } } } } };
 const commonOpts = {
   responsive: true,
   maintainAspectRatio: false,
 layout: {
   padding: {
-    top: 10
+    top: 10,
+    bottom: 6
   }
 },
   plugins: {
@@ -293,9 +295,9 @@ layout: {
     if (charts.revenue) charts.revenue.destroy();
     charts.revenue = new Chart(document.getElementById('chart-revenue'), {
       type: 'bar', data: { labels, datasets: [
-        { label: t('chart_rent'), data: data.map(d => d.rent), backgroundColor: '#6c5ce7', borderRadius: 4 },
-        { label: t('chart_electricity'), data: data.map(d => d.electricity), backgroundColor: '#00cec9', borderRadius: 4 },
-        { label: t('chart_gas'), data: data.map(d => d.gas), backgroundColor: '#fdcb6e', borderRadius: 4 },
+        { label: t('chart_rent'), data: data.map(d => d.rent), backgroundColor: rentColor, borderRadius: 5 },
+        { label: t('chart_electricity'), data: data.map(d => d.electricity), backgroundColor: elecColor, borderRadius: 5 },
+        { label: t('chart_gas'), data: data.map(d => d.gas), backgroundColor: gasColor, borderRadius: 5 },
       ] }, options: { ...commonOpts, plugins: { ...commonOpts.plugins, tooltip: { mode: 'index', intersect: false } }, scales: { ...commonOpts.scales, x: { ...commonOpts.scales.x, stacked: true }, y: { ...commonOpts.scales.y, stacked: true } } }
     });
   updateStaticChartUI('revenue', charts.revenue);
@@ -303,15 +305,15 @@ layout: {
     if (charts.rent) charts.rent.destroy();
     const ctxRent = document.getElementById('chart-rent').getContext('2d');
     const gradRent = ctxRent.createLinearGradient(0, 0, 0, 400);
-    gradRent.addColorStop(0, 'rgba(108,92,231,0.5)'); gradRent.addColorStop(1, 'rgba(108,92,231,0.0)');
+    gradRent.addColorStop(0, isDark ? 'rgba(117,115,245,0.42)' : 'rgba(88,86,214,0.34)'); gradRent.addColorStop(1, 'rgba(88,86,214,0.0)');
     charts.rent = new Chart(document.getElementById('chart-rent'), {
-      type: 'line', data: { labels, datasets: [{ label: t('chart_rent'), data: data.map(d => d.rent), borderColor: '#6c5ce7', backgroundColor: gradRent, borderWidth: 3, tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: '#fff', pointBorderColor: '#6c5ce7', pointBorderWidth: 2 }] }, options: commonOpts
+      type: 'line', data: { labels, datasets: [{ label: t('chart_rent'), data: data.map(d => d.rent), borderColor: rentColor, backgroundColor: gradRent, borderWidth: 3, tension: 0.4, fill: true, pointRadius: 4, pointBackgroundColor: isDark ? '#1c1c1e' : '#ffffff', pointBorderColor: rentColor, pointBorderWidth: 2 }] }, options: commonOpts
     });
   updateStaticChartUI('rent', charts.rent);
 
     if (charts.elec) charts.elec.destroy();
     charts.elec = new Chart(document.getElementById('chart-elec'), {
-      type: 'bar', data: { labels, datasets: [{ label: 'Units', data: data.map(d => d.elec_units), backgroundColor: '#00cec9', borderRadius: 4, barPercentage: 0.5 }] }, options: {
+      type: 'bar', data: { labels, datasets: [{ label: 'Units', data: data.map(d => d.elec_units), backgroundColor: elecColor, borderRadius: 5, barPercentage: 0.5 }] }, options: {
   ...commonOpts,
   scales: {
     ...commonOpts.scales,
@@ -330,7 +332,7 @@ layout: {
 
     if (charts.gas) charts.gas.destroy();
     charts.gas = new Chart(document.getElementById('chart-gas'), {
-      type: 'bar', data: { labels, datasets: [{ label: t('chart_gas'), data: data.map(d => d.gas), backgroundColor: '#fdcb6e', borderRadius: 4, barPercentage: 0.5 }] }, options: {
+      type: 'bar', data: { labels, datasets: [{ label: t('chart_gas'), data: data.map(d => d.gas), backgroundColor: gasColor, borderRadius: 5, barPercentage: 0.5 }] }, options: {
   ...commonOpts,
   scales: {
     ...commonOpts.scales,
@@ -350,10 +352,12 @@ layout: {
   requestAnimationFrame(() => {
   document.querySelectorAll('.chart-scroll').forEach(scroll => {
     scroll.scrollLeft = scroll.scrollWidth - scroll.clientWidth;
+    scroll.dispatchEvent(new Event('scroll'));
   });
 });
   }
   $('#chart-year, #chart-property, #chart-room').on('change', renderCharts);
+  document.addEventListener('rentup:themechange', () => { if (allBills.length) renderCharts(); });
   $('#btn-reset-charts').on('click', function() {
     $('#chart-year').val(''); $('#chart-property').val(''); $('#chart-room').val('');
     renderCharts();

@@ -1,5 +1,5 @@
 // RentUp v2 — Service Worker
-const CACHE_NAME = 'rentup-v28';
+const CACHE_NAME = 'rentup-v29';
 const ASSETS = [
   '/',
   '/index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   '/js/i18n.js',
   '/js/api.js',
   '/js/utils.js',
+  '/js/fluid.js',
   '/js/auth.js',
   '/js/dashboard.js',
   '/js/billing.js',

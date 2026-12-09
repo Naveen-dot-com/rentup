@@ -4,8 +4,8 @@
   "description": "Manage your rental properties, rooms, and monthly billing",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#f2f4f8",
-  "theme_color": "#6c5ce7",
+  "background_color": "#f5f5f7",
+  "theme_color": "#5856d6",
   "orientation": "portrait-primary",
   "icons": [
     {

@@ -10,10 +10,15 @@ $(function () {
 
   $('.auth-tab').on('click', function () {
     const tab = $(this).data('tab');
-    $('.auth-tab').removeClass('active');
-    $(this).addClass('active');
+    $('.auth-tab').removeClass('active').attr('aria-selected', 'false');
+    $(this).addClass('active').attr('aria-selected', 'true');
     $('.auth-form').hide();
-    $('#' + tab + '-form').fadeIn(200);
+    const targetForm = $('#' + tab + '-form');
+    if (window.AppleFluid?.prefersReducedMotion()) {
+      targetForm.show();
+    } else {
+      targetForm.fadeIn(160);
+    }
   });
 
   $('#login-form').on('submit', async function (e) {

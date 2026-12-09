@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>RentUp — Sign In</title>
   <meta name="description" content="RentUp — Modern rental property management for landlords.">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#6c5ce7">
+  <meta name="theme-color" content="#f5f5f7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -21,37 +22,37 @@
         <h1 data-i18n="app_name">RentUp</h1>
         <p data-i18n="app_tagline">Rental Property Management</p>
       </div>
-      <div class="auth-tabs">
-        <button class="auth-tab active" data-tab="login" data-i18n="auth_signin">Sign In</button>
-        <button class="auth-tab" data-tab="register" data-i18n="auth_create_account">Create Account</button>
+      <div class="auth-tabs" role="tablist">
+        <button type="button" role="tab" aria-selected="true" class="auth-tab active" data-tab="login" data-i18n="auth_signin">Sign In</button>
+        <button type="button" role="tab" aria-selected="false" class="auth-tab" data-tab="register" data-i18n="auth_create_account">Create Account</button>
       </div>
       <form id="login-form" class="auth-form">
         <div class="form-group">
           <label for="login-email" data-i18n="auth_email">Email Address</label>
-          <input type="email" id="login-email" class="form-control" placeholder="you@example.com" required>
+          <input type="email" id="login-email" class="form-control" placeholder="you@example.com" autocomplete="email" required>
         </div>
         <div class="form-group">
           <label for="login-password" data-i18n="auth_password">Password</label>
-          <input type="password" id="login-password" class="form-control" placeholder="••••••" required>
+          <input type="password" id="login-password" class="form-control" placeholder="••••••" autocomplete="current-password" required>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px" data-i18n="auth_signin">Sign In</button>
       </form>
       <form id="register-form" class="auth-form" style="display:none;">
         <div class="form-group">
           <label for="register-name" data-i18n="auth_name">Full Name</label>
-          <input type="text" id="register-name" class="form-control" required>
+          <input type="text" id="register-name" class="form-control" autocomplete="name" required>
         </div>
         <div class="form-group">
           <label for="register-email" data-i18n="auth_email">Email Address</label>
-          <input type="email" id="register-email" class="form-control" placeholder="you@example.com" required>
+          <input type="email" id="register-email" class="form-control" placeholder="you@example.com" autocomplete="email" required>
         </div>
         <div class="form-group">
           <label for="register-password" data-i18n="auth_password">Password</label>
-          <input type="password" id="register-password" class="form-control" minlength="6" required>
+          <input type="password" id="register-password" class="form-control" minlength="6" autocomplete="new-password" required>
         </div>
         <div class="form-group">
           <label for="register-confirm" data-i18n="auth_confirm_password">Confirm Password</label>
-          <input type="password" id="register-confirm" class="form-control" required>
+          <input type="password" id="register-confirm" class="form-control" autocomplete="new-password" required>
         </div>
         <button type="submit" class="btn btn-primary" style="width:100%;justify-content:center;margin-top:8px" data-i18n="auth_create_account">Create Account</button>
       </form>
@@ -61,6 +62,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/api.js"></script>
   <script src="js/utils.js"></script>
+  <script src="js/fluid.js"></script>
   <script src="js/auth.js"></script>
 </body>
 </html>
