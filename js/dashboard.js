@@ -76,7 +76,7 @@ $(function () {
   afterDatasetsDraw(chart) {
     const { ctx } = chart;
     const isCurrency = chart.canvas.id !== 'chart-elec';
-    const textColor = document.documentElement.getAttribute('data-theme') === 'dark'
+    const textColor = (!window.__rentupPdfCapture && document.documentElement.getAttribute('data-theme') === 'dark')
       ? '#f5f5f7'
       : '#515154';
 
@@ -399,145 +399,134 @@ layout: {
     });
   });
 
-  // ── Dashboard PDF — pure jsPDF programmatic (no html2canvas, no font rendering) ──
+  // ── Dashboard PDF — Apple Design Report (Hindi Devanagari + ₹ + Charts) ──
   $('#btn-dash-pdf').on('click', async function () {
     if (!dashData) return;
     Utils.showToast(t('loading') || 'Generating PDF...', 'info');
     try {
-      const { jsPDF } = window.jspdf;
-      const sym = Utils.pdfSym();
-      const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-      const W = doc.internal.pageSize.getWidth();   // 595.28 pt
-      const margin = 36;
-      let y = margin;
-
-      // ── Header ──
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(26);
-      doc.setTextColor(108, 92, 231);
-      doc.text('RentUp', margin, y);
-      y += 20;
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-      doc.setTextColor(80, 80, 80);
-      doc.text(t('dash_title') + ' \u2014 ' + Utils.formatMonthFull(dashData.current_month), margin, y);
-      y += 18;
-
-      // ── Divider ──
-      doc.setDrawColor(220, 220, 220);
-      doc.line(margin, y, W - margin, y);
-      y += 14;
-
-      // ── Stats rows ──
-      const stats = [
-        [t('dash_properties'), String(dashData.total_properties)],
-        [t('dash_rooms'), String(dashData.total_rooms)],
-        [t('dash_monthly_revenue'), sym + ' ' + Utils.pdfNum(dashData.monthly_revenue)],
-        [t('dash_unpaid_bills'), String(dashData.unpaid_count)],
+      const esc = Utils.escapeHtml;
+      const monthLabel = Utils.formatMonthFull(dashData.current_month);
+      const chartMeta = [
+        { id: 'chart-revenue', title: t('dash_revenue_chart') },
+        { id: 'chart-rent', title: t('chart_rent') },
+        { id: 'chart-elec', title: t('chart_electricity') },
+        { id: 'chart-gas', title: t('chart_gas') },
       ];
-      stats.forEach(([label, val]) => {
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(11);
-        doc.setTextColor(50, 50, 50);
-        doc.text(label + ':', margin, y);
-        doc.setFont('helvetica', 'normal');
-        doc.setTextColor(80, 80, 80);
-        doc.text(val, margin + 160, y);
-        y += 16;
-        doc.setDrawColor(238, 238, 238);
-        doc.line(margin, y - 4, W - margin, y - 4);
-      });
-      y += 10;
 
-      // ── Chart images (captured from live canvas elements) ──
-      // const chartIds = ['chart-revenue', 'chart-rent', 'chart-elec', 'chart-gas'];
-      // const chartW = (W - margin * 2 - 10) / 2;  // two per row
-      // const chartH = chartW * 0.55;
-      // let cx = margin;
-      // for (let i = 0; i < chartIds.length; i++) {
-      //   const canvas = document.getElementById(chartIds[i]);
-      //   if (canvas) {
-      //     if (y + chartH > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); y = margin; }
-      //     const imgData = canvas.toDataURL('image/png');
-      //     doc.addImage(imgData, 'PNG', cx, y, chartW, chartH);
-      //     if (i % 2 === 0) { cx = margin + chartW + 10; }
-      //     else { cx = margin; y += chartH + 10; }
-      //   }
-      // }
-
-      const chartIds = ['chart-revenue', 'chart-rent', 'chart-elec', 'chart-gas'];
-const chartW = (W - margin * 2 - 10) / 2;
-const chartH = chartW * 0.55;
-let cx = margin;
-
-for (let i = 0; i < chartIds.length; i++) {
-  const canvas = document.getElementById(chartIds[i]);
-
-  if (canvas) {
-    if (y + chartH > doc.internal.pageSize.getHeight() - margin) {
-      doc.addPage();
-      y = margin;
-    }
-
-    const chart = Chart.getChart(canvas);
-
-    // Temporarily show native legend + Y-axis for PDF
-    if (chart) {
-      chart.options.plugins.legend.display = true;
-      chart.options.scales.y.ticks.display = true;
-      chart.update('none');
-    }
-
-    const imgData = canvas.toDataURL('image/png');
-    doc.addImage(imgData, 'PNG', cx, y, chartW, chartH);
-
-    // Restore screen version
-    if (chart) {
-      chart.options.plugins.legend.display = false;
-      chart.options.scales.y.ticks.display = false;
-      chart.update('none');
-    }
-
-    if (i % 2 === 0) {
-      cx = margin + chartW + 10;
-    } else {
-      cx = margin;
-      y += chartH + 10;
-    }
-  }
-}
-      if (cx !== margin) y += chartH + 10; // flush last row if odd count
-      y += 8;
-
-      // ── Recent Bills table ──
-      if (dashData.recent_bills && dashData.recent_bills.length) {
-        if (y + 40 > doc.internal.pageSize.getHeight() - margin) { doc.addPage(); y = margin; }
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
-        doc.setTextColor(50, 50, 50);
-        doc.text(t('dash_recent_bills'), margin, y);
-        y += 10;
-
-        doc.autoTable({
-          startY: y,
-          margin: { left: margin, right: margin },
-          head: [[t('th_tenant'), t('th_room'), t('th_property'), t('th_month'), t('th_total'), t('th_status')]],
-          body: (dashData.recent_bills || []).map(b => [
-            b.tenant_name || '-',
-            b.room_name,
-            b.property_name,
-            Utils.formatMonth(b.month),
-            sym + ' ' + Utils.pdfNum(b.total_amount),
-            Utils.getStatusLabel(b.is_paid),
-          ]),
-          headStyles: { fillColor: [108, 92, 231], textColor: 255, fontStyle: 'bold', fontSize: 9 },
-          bodyStyles: { fontSize: 9, textColor: [50, 50, 50] },
-          alternateRowStyles: { fillColor: [248, 247, 255] },
-          styles: { cellPadding: 5, font: 'helvetica', overflow: 'linebreak' },
-        });
+      window.__rentupPdfCapture = true;
+      const chartCardsHtml = [];
+      try {
+        for (const item of chartMeta) {
+          const canvas = document.getElementById(item.id);
+          if (!canvas) continue;
+          const chart = Chart.getChart(canvas);
+          let prev = null;
+          if (chart) {
+            prev = {
+              legend: chart.options.plugins.legend.display,
+              yTicks: chart.options.scales.y.ticks.display,
+              xColor: chart.options.scales.x.ticks.color,
+              yColor: chart.options.scales.y.ticks.color,
+              gridColor: chart.options.scales.y.grid.color,
+            };
+            chart.options.plugins.legend.display = true;
+            chart.options.plugins.legend.labels = { ...(chart.options.plugins.legend.labels || {}), color: '#515154', font: { size: 10 } };
+            chart.options.scales.y.ticks.display = true;
+            chart.options.scales.y.ticks.color = '#6e6e73';
+            chart.options.scales.x.ticks.color = '#515154';
+            chart.options.scales.y.grid.color = 'rgba(0,0,0,0.06)';
+            chart.update('none');
+          }
+          const imgData = canvas.toDataURL('image/png');
+          if (chart && prev) {
+            chart.options.plugins.legend.display = prev.legend;
+            chart.options.scales.y.ticks.display = prev.yTicks;
+            chart.options.scales.x.ticks.color = prev.xColor;
+            chart.options.scales.y.ticks.color = prev.yColor;
+            chart.options.scales.y.grid.color = prev.gridColor;
+            chart.update('none');
+          }
+          chartCardsHtml.push(`
+            <div class="pdf-chart-box pdf-avoid-break">
+              <div class="pdf-chart-box-title">${esc(item.title)}</div>
+              <img src="${imgData}" alt="${esc(item.title)}">
+            </div>
+          `);
+        }
+      } finally {
+        window.__rentupPdfCapture = false;
       }
 
-      doc.save('RentUp_Dashboard_' + (dashData.current_month || 'report') + '.pdf');
+      const statusPillClass = (isPaid) => isPaid === 1 ? 'pdf-pill-success' : isPaid === 2 ? 'pdf-pill-warning' : 'pdf-pill-danger';
+      const recentRows = (dashData.recent_bills || []).map(b => `
+        <tr>
+          <td style="font-weight:600">${esc(b.tenant_name || '-')}</td>
+          <td>${esc(b.room_name)}</td>
+          <td>${esc(b.property_name)}</td>
+          <td>${esc(Utils.formatMonth(b.month))}</td>
+          <td class="pdf-num pdf-accent-text">${esc(Utils.formatCurrency(b.total_amount))}</td>
+          <td><span class="pdf-pill ${statusPillClass(b.is_paid)}">${esc(Utils.getStatusLabel(b.is_paid))}</span></td>
+        </tr>
+      `).join('');
+
+      const html = `
+        <div class="pdf-header">
+          <div>
+            <div class="pdf-brand-row">
+              <span class="pdf-brand-mark">R</span>
+              <span class="pdf-brand-name">RentUp</span>
+            </div>
+            <div class="pdf-doc-title">${esc(t('dash_title'))} — ${esc(monthLabel)}</div>
+          </div>
+          <div class="pdf-header-right">
+            <span class="pdf-pill pdf-pill-accent">${esc(monthLabel)}</span>
+            <div class="pdf-meta-date">${esc(t('pdf_generated'))}: ${esc(new Date().toLocaleDateString())}</div>
+          </div>
+        </div>
+
+        <div class="pdf-info-grid pdf-avoid-break">
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('dash_properties'))}</div>
+            <div class="pdf-card-value-lg">${esc(dashData.total_properties)}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('dash_rooms'))}</div>
+            <div class="pdf-card-value-lg">${esc(dashData.total_rooms)}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('dash_monthly_revenue'))}</div>
+            <div class="pdf-card-value-lg pdf-accent-text">${esc(Utils.formatCurrency(dashData.monthly_revenue))}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('dash_unpaid_bills'))}</div>
+            <div class="pdf-card-value-lg">${esc(dashData.unpaid_count)}</div>
+          </div>
+        </div>
+
+        <div class="pdf-section-title">${esc(t('dash_charts'))}</div>
+        <div class="pdf-charts-grid">${chartCardsHtml.join('')}</div>
+
+        ${recentRows ? `
+          <div class="pdf-section-title pdf-avoid-break">${esc(t('dash_recent_bills'))}</div>
+          <div class="pdf-table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>${esc(t('th_tenant'))}</th>
+                  <th>${esc(t('th_room'))}</th>
+                  <th>${esc(t('th_property'))}</th>
+                  <th>${esc(t('th_month'))}</th>
+                  <th style="text-align:right">${esc(t('th_total'))}</th>
+                  <th>${esc(t('th_status'))}</th>
+                </tr>
+              </thead>
+              <tbody>${recentRows}</tbody>
+            </table>
+          </div>
+        ` : ''}
+      `;
+
+      await Utils.generateApplePDF(html, 'RentUp_Dashboard_' + (dashData.current_month || 'report') + '.pdf', false);
       Utils.showToast(t('bill_pdf_downloaded') || 'PDF downloaded!', 'success');
     } catch (e) {
       console.error('PDF error:', e);

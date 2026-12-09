@@ -166,95 +166,105 @@ $('#btn-add-bill').on('click', function () {
 
   window.cycleStatus = async function (id) { try { await API.togglePaid(id); Utils.showToast(t('bill_status_updated'), 'success'); loadBills(); } catch (e) { Utils.showToast(e.message, 'error'); } };
 
-  // Single Bill PDF — pure jsPDF programmatic (no html2canvas, no font rendering squish)
+  // Single Bill PDF — Apple Design Invoice (Hindi Devanagari + ₹)
   window.exportSinglePDF = async function (id) {
     const bill = currentBills.find(b => b.id === id); if (!bill) return;
     Utils.showToast(t('loading') || 'Generating PDF...', 'info');
     try {
-      const { jsPDF } = window.jspdf;
-      const sym = Utils.pdfSym();
+      const esc = Utils.escapeHtml;
       const prevML = Utils.formatMonth(Utils.getPrevMonth(bill.month));
-      const curML  = Utils.formatMonth(bill.month);
-      const doc    = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
-      const W      = doc.internal.pageSize.getWidth();
-      const margin = 40;
-      let y = margin;
+      const curML = Utils.formatMonth(bill.month);
+      const statusClass = bill.is_paid === 1 ? 'pdf-pill-success' : bill.is_paid === 2 ? 'pdf-pill-warning' : 'pdf-pill-danger';
 
-      // Header
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(26);
-      doc.setTextColor(108, 92, 231);
-      doc.text('RentUp', margin, y);
-      y += 22;
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(14);
-      doc.setTextColor(60, 60, 60);
-      doc.text(t('pdf_title'), margin, y);
-      y += 20;
-      doc.setDrawColor(200, 200, 200);
-      doc.line(margin, y, W - margin, y);
-      y += 16;
+      const html = `
+        <div class="pdf-header">
+          <div>
+            <div class="pdf-brand-row">
+              <span class="pdf-brand-mark">R</span>
+              <span class="pdf-brand-name">RentUp</span>
+            </div>
+            <div class="pdf-doc-title">${esc(t('pdf_title'))}</div>
+          </div>
+          <div class="pdf-header-right">
+            <span class="pdf-pill ${statusClass}">${esc(Utils.getStatusLabel(bill.is_paid))}</span>
+            <div class="pdf-meta-date">${esc(t('pdf_generated'))}: ${esc(new Date().toLocaleDateString())}</div>
+          </div>
+        </div>
 
-      // Info table
-      const infoRows = [
-        [t('pdf_tenant'),    bill.tenant_name || '-'],
-        [t('pdf_room'),      bill.room_name],
-        [t('pdf_property'),  bill.property_name],
-        [t('pdf_month'),     curML],
-        [t('pdf_status'),    Utils.getStatusLabel(bill.is_paid)],
-        [t('pdf_generated'), new Date().toLocaleDateString()],
-      ];
-      infoRows.forEach(([label, val]) => {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(50, 50, 50);
-        doc.text(label + ':', margin, y);
-        doc.setFont('helvetica', 'normal'); doc.setTextColor(80, 80, 80);
-        doc.text(String(val), margin + 130, y);
-        y += 14;
-        doc.setDrawColor(238, 238, 238);
-        doc.line(margin, y - 2, W - margin, y - 2);
-      });
-      y += 14;
+        <div class="pdf-info-grid pdf-avoid-break">
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('pdf_tenant'))}</div>
+            <div class="pdf-card-value">${esc(bill.tenant_name || '-')}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('pdf_room'))}</div>
+            <div class="pdf-card-value">${esc(bill.room_name)}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('pdf_property'))}</div>
+            <div class="pdf-card-value">${esc(bill.property_name)}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('pdf_month'))}</div>
+            <div class="pdf-card-value">${esc(curML)}</div>
+          </div>
+        </div>
 
-      // Notes lines
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(100, 100, 100);
-      doc.text(t('pdf_elec_gas_note', { prevMonth: prevML }), margin, y); y += 14;
-      doc.text(t('pdf_rent_note', { currentMonth: curML }), margin, y); y += 18;
+        <div class="pdf-callout pdf-avoid-break">
+          <div>• ${esc(t('pdf_rent_note', { currentMonth: curML }))}</div>
+          <div>• ${esc(t('pdf_elec_gas_note', { prevMonth: prevML }))}</div>
+        </div>
 
-      // Bill items table
-      doc.autoTable({
-        startY: y,
-        margin: { left: margin, right: margin },
-        head: [[t('pdf_item'), t('pdf_details'), t('pdf_amount')]],
-        body: [
-          [t('pdf_rent'),        t('pdf_rent_detail',  { month: curML }),                                   sym + ' ' + Utils.pdfNum(bill.rent_amount)],
-          [t('pdf_electricity'), t('pdf_elec_detail',  { units: bill.electricity_units, rate: bill.electricity_rate, month: prevML }), sym + ' ' + Utils.pdfNum(bill.electricity_amount)],
-          [t('th_gas'),          t('th_gas_units') + ': ' + (bill.gas_units || 0),                          sym + ' ' + Utils.pdfNum(bill.gas_amount)],
-        ],
-        foot: [[{ content: t('pdf_total'), colSpan: 2, styles: { fontStyle: 'bold' } }, sym + ' ' + Utils.pdfNum(bill.total_amount)]],
-        headStyles:  { fillColor: [108, 92, 231], textColor: 255, fontStyle: 'bold', fontSize: 10 },
-        bodyStyles:  { fontSize: 10, textColor: [50, 50, 50] },
-        footStyles:  { fillColor: [240, 240, 250], fontStyle: 'bold', fontSize: 11, textColor: [50, 50, 50] },
-        //columnStyles: { 2: { halign: 'center' } },
-        columnStyles: { 2: { halign: 'left' } },
-        styles: { cellPadding: 6, font: 'helvetica', overflow: 'linebreak' },
-      });
+        <div class="pdf-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>${esc(t('pdf_item'))}</th>
+                <th>${esc(t('pdf_details'))}</th>
+                <th style="text-align:right">${esc(t('pdf_amount'))}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-weight:600">${esc(t('pdf_rent'))}</td>
+                <td>${esc(t('pdf_rent_detail', { month: curML }))}</td>
+                <td class="pdf-num">${esc(Utils.formatCurrency(bill.rent_amount))}</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600">${esc(t('pdf_electricity'))}</td>
+                <td>${esc(t('pdf_elec_detail', { units: bill.electricity_units, rate: bill.electricity_rate, month: prevML }))}</td>
+                <td class="pdf-num">${esc(Utils.formatCurrency(bill.electricity_amount))}</td>
+              </tr>
+              <tr>
+                <td style="font-weight:600">${esc(t('pdf_gas'))}</td>
+                <td>${esc(t('th_gas_units'))}: ${esc(bill.gas_units || 0)}</td>
+                <td class="pdf-num">${esc(Utils.formatCurrency(bill.gas_amount))}</td>
+              </tr>
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="2">${esc(t('pdf_total'))}</td>
+                <td class="pdf-num pdf-accent-text" style="font-size:15px">${esc(Utils.formatCurrency(bill.total_amount))}</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
 
-      // Notes
-      if (bill.notes) {
-        const fy = doc.lastAutoTable.finalY + 16;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor(60, 60, 60);
-        doc.text(t('pdf_notes') + ':', margin, fy);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(80, 80, 80);
-        doc.text(bill.notes, margin, fy + 14, { maxWidth: W - margin * 2 });
-      }
+        ${bill.notes ? `
+          <div class="pdf-notes-box pdf-avoid-break">
+            <div class="pdf-card-label">${esc(t('pdf_notes'))}</div>
+            <div>${esc(bill.notes)}</div>
+          </div>
+        ` : ''}
+      `;
 
-      doc.save('RentUp_' + (bill.tenant_name || bill.room_name) + '_' + bill.month + '.pdf');
+      await Utils.generateApplePDF(html, 'RentUp_' + (bill.tenant_name || bill.room_name) + '_' + bill.month + '.pdf', false);
       Utils.showToast(t('bill_pdf_downloaded'), 'success');
     } catch (e) {
       console.error('PDF error:', e);
       Utils.showToast('PDF failed: ' + e.message, 'error');
     }
-  }
+  };
   window.exportSingleExcel = function (id) {
     const b = currentBills.find(x => x.id === id); if (!b) return;
     const sym = Utils.getCurrencySymbol();
@@ -265,62 +275,92 @@ $('#btn-add-bill').on('click', function () {
     XLSX.writeFile(wb, `RentUp_${b.tenant_name || b.room_name}_${b.month}.xlsx`);
   };
 
-  // Consolidated PDF — pure jsPDF + autoTable landscape
+  // Consolidated PDF — Apple Design Landscape Report (Hindi Devanagari + ₹)
   $('#btn-export-all-pdf').on('click', async function () {
     if (!currentBills.length) { Utils.showToast(t('bill_no_bills_export'), 'error'); return; }
     Utils.showToast(t('loading') || 'Generating PDF...', 'info');
     try {
-      const { jsPDF } = window.jspdf;
-      const sym   = Utils.pdfSym();
-      const total = currentBills.reduce((s, b) => s + b.total_amount, 0);
-      const doc   = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
-      const W     = doc.internal.pageSize.getWidth();
-      const margin = 36;
-      let y = margin;
+      const esc = Utils.escapeHtml;
+      const total = currentBills.reduce((s, b) => s + (b.total_amount || 0), 0);
+      const pendingBills = currentBills.filter(b => b.is_paid !== 1);
+      const pendingTotal = pendingBills.reduce((s, b) => s + (b.total_amount || 0), 0);
+      const statusPillClass = (isPaid) => isPaid === 1 ? 'pdf-pill-success' : isPaid === 2 ? 'pdf-pill-warning' : 'pdf-pill-danger';
 
-      // Header
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(22); doc.setTextColor(108, 92, 231);
-      doc.text('RentUp', margin, y); y += 20;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.setTextColor(60, 60, 60);
-      doc.text(t('bill_consolidated_title'), margin, y); y += 16;
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(11); doc.setTextColor(80, 80, 80);
-      doc.text(t('th_total') + ': ' + sym + ' ' + Utils.pdfNum(total), margin, y); y += 18;
-      doc.setDrawColor(200, 200, 200); doc.line(margin, y, W - margin, y); y += 12;
+      const rows = currentBills.map(b => `
+        <tr>
+          <td style="font-weight:600">${esc(b.tenant_name || '-')}</td>
+          <td>${esc(b.room_name)}</td>
+          <td>${esc(b.property_name)}</td>
+          <td>${esc(Utils.formatMonth(b.month))}</td>
+          <td class="pdf-num">${esc(Utils.formatCurrency(b.rent_amount))}</td>
+          <td style="text-align:right">${esc(b.electricity_units)}</td>
+          <td class="pdf-num">${esc(Utils.formatCurrency(b.electricity_amount))}</td>
+          <td style="text-align:right">${esc(b.gas_units || 0)}</td>
+          <td class="pdf-num">${esc(Utils.formatCurrency(b.gas_amount))}</td>
+          <td class="pdf-num pdf-accent-text">${esc(Utils.formatCurrency(b.total_amount))}</td>
+          <td><span class="pdf-pill ${statusPillClass(b.is_paid)}">${esc(Utils.getStatusLabel(b.is_paid))}</span></td>
+        </tr>
+      `).join('');
 
-      doc.autoTable({
-        startY: y,
-        margin: { left: margin, right: margin },
-        head: [[
-          t('th_tenant'), t('th_room'), t('th_property'), t('th_month'),
-          t('th_rent'), t('th_elec_units'), t('th_elec_amount'),
-          t('th_gas_units'), t('th_gas'), t('th_total'), t('th_status'),
-        ]],
-        body: currentBills.map(b => [
-          b.tenant_name || '-',
-          b.room_name,
-          b.property_name,
-          Utils.formatMonth(b.month),
-          sym + ' ' + Utils.pdfNum(b.rent_amount),
-          b.electricity_units,
-          sym + ' ' + Utils.pdfNum(b.electricity_amount),
-          b.gas_units || 0,
-          sym + ' ' + Utils.pdfNum(b.gas_amount),
-          sym + ' ' + Utils.pdfNum(b.total_amount),
-          Utils.getStatusLabel(b.is_paid),
-        ]),
-        headStyles: { fillColor: [108, 92, 231], textColor: 255, fontStyle: 'bold', fontSize: 8 },
-        bodyStyles: { fontSize: 8, textColor: [50, 50, 50] },
-        alternateRowStyles: { fillColor: [248, 247, 255] },
-        styles: { cellPadding: 4, font: 'helvetica', overflow: 'linebreak' },
-      });
+      const html = `
+        <div class="pdf-header">
+          <div>
+            <div class="pdf-brand-row">
+              <span class="pdf-brand-mark">R</span>
+              <span class="pdf-brand-name">RentUp</span>
+            </div>
+            <div class="pdf-doc-title">${esc(t('bill_consolidated_title'))}</div>
+          </div>
+          <div class="pdf-header-right">
+            <span class="pdf-pill pdf-pill-accent">${esc(t('pdf_bills_count', { count: currentBills.length }))}</span>
+            <div class="pdf-meta-date">${esc(t('pdf_generated'))}: ${esc(new Date().toLocaleDateString())}</div>
+          </div>
+        </div>
 
-      doc.save('RentUp_All_Bills.pdf');
+        <div class="pdf-info-grid pdf-info-grid-3 pdf-avoid-break">
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('nav_billing'))}</div>
+            <div class="pdf-card-value-lg">${esc(currentBills.length)}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('th_total'))}</div>
+            <div class="pdf-card-value-lg pdf-accent-text">${esc(Utils.formatCurrency(total))}</div>
+          </div>
+          <div class="pdf-card">
+            <div class="pdf-card-label">${esc(t('pdf_unpaid_summary'))}</div>
+            <div class="pdf-card-value-lg" style="color:${pendingBills.length ? '#d72b20' : '#1b8a3e'}">${esc(Utils.formatCurrency(pendingTotal))}</div>
+          </div>
+        </div>
+
+        <div class="pdf-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>${esc(t('th_tenant'))}</th>
+                <th>${esc(t('th_room'))}</th>
+                <th>${esc(t('th_property'))}</th>
+                <th>${esc(t('th_month'))}</th>
+                <th style="text-align:right">${esc(t('th_rent'))}</th>
+                <th style="text-align:right">${esc(t('th_elec_units'))}</th>
+                <th style="text-align:right">${esc(t('th_elec_amount'))}</th>
+                <th style="text-align:right">${esc(t('th_gas_units'))}</th>
+                <th style="text-align:right">${esc(t('th_gas'))}</th>
+                <th style="text-align:right">${esc(t('th_total'))}</th>
+                <th>${esc(t('th_status'))}</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+
+      await Utils.generateApplePDF(html, 'RentUp_All_Bills.pdf', true);
       Utils.showToast(t('bill_pdf_downloaded'), 'success');
     } catch (e) {
       console.error('PDF error:', e);
       Utils.showToast('PDF failed: ' + e.message, 'error');
     }
-  })
+  });
   // Consolidated Excel
   $('#btn-export-all-excel').on('click', function () {
     if (!currentBills.length) { Utils.showToast(t('bill_no_bills_export'), 'error'); return; }

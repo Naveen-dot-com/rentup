@@ -1,5 +1,5 @@
 // RentUp v2 — Service Worker
-const CACHE_NAME = 'rentup-v29';
+const CACHE_NAME = 'rentup-v30';
 const ASSETS = [
   '/',
   '/index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   '/js/rooms.js',
   '/js/settings.js',
   '/manifest.json',
+  '/fonts/NotoSansDevanagari-Regular.ttf',
 ];
 
 self.addEventListener('install', e => {

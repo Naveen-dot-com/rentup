@@ -20,10 +20,15 @@ const API = (() => {
     const opts = { method, headers };
     if (body) opts.body = JSON.stringify(body);
     const res = await fetch(BASE_URL + path, opts);
-    const data = await res.json();
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      if (res.status === 401) { clearToken(); window.location.href = 'index.html'; }
-      throw new Error(data.error || 'Request failed');
+      if (res.status === 401 && !path.includes('/profile/password') && !path.includes('/login')) {
+        clearToken();
+        window.location.href = 'index.html';
+      }
+      const err = new Error(data.error || data.message || `Request failed (${res.status})`);
+      err.status = res.status;
+      throw err;
     }
     return data;
   }
@@ -65,6 +70,10 @@ const API = (() => {
     // Settings
     getSettings: () => request('GET', '/api/settings'),
     updateSettings: (body) => request('PUT', '/api/settings', body),
+
+    // Profile & Account
+    updateProfile: (body) => request('PUT', '/api/profile', body),
+    changePassword: (body) => request('PUT', '/api/profile/password', body),
 
     // Export
     exportData: () => request('GET', '/api/export'),

@@ -235,7 +235,7 @@ const AppleFluid = (() => {
   // ── 1. Instant Pointer-Down Feedback with ~10px Drag-Out Cancel Hysteresis ──
   function initPressFeedback() {
     const selector =
-      '.btn, .top-bar-btn, .auth-tab, .status-toggle, .nav-link, .modal-close, .hamburger, .stat-card, .item-card';
+      '.btn, .top-bar-btn, .auth-tab, .status-toggle, .nav-link, .user-info, .modal-close, .hamburger, .stat-card, .item-card';
     let activeTarget = null;
     let activePointerId = null;
 
@@ -561,13 +561,11 @@ const AppleFluid = (() => {
       if (isOpen) closeDrawer();
     };
   }
-  function initFluidModals() {
-    const overlays = document.querySelectorAll('.modal-overlay');
-    if (!overlays.length) return;
-
-    overlays.forEach((overlay) => {
-      const modal = overlay.querySelector('.modal');
-      if (!modal) return;
+  function bindModal(overlay) {
+    if (!overlay || overlay.dataset.fluidModalBound) return;
+    const modal = overlay.querySelector('.modal');
+    if (!modal) return;
+    overlay.dataset.fluidModalBound = '1';
 
       // Ensure bottom-sheet grabber pill exists for touch/mobile
       if (!modal.querySelector('.sheet-grabber')) {
@@ -885,7 +883,10 @@ const AppleFluid = (() => {
 
       modal.addEventListener('pointerup', finishSheetDrag, { passive: true });
       modal.addEventListener('pointercancel', finishSheetDrag, { passive: true });
-    });
+  }
+
+  function initFluidModals() {
+    document.querySelectorAll('.modal-overlay').forEach(bindModal);
 
     // Global Escape key dismisses active modal
     document.addEventListener('keydown', (e) => {
@@ -1151,7 +1152,7 @@ const AppleFluid = (() => {
     init();
   }
 
-  return {
+  const api = {
     Spring,
     VelocityTracker,
     project,
@@ -1159,7 +1160,10 @@ const AppleFluid = (() => {
     triggerHaptic,
     prefersReducedMotion,
     prefersReducedTransparency,
+    bindModal,
     toggleMobileDrawer: () => initSidebarDrawer._toggle?.(),
     closeMobileDrawer: () => initSidebarDrawer._close?.(),
   };
+  window.AppleFluid = api;
+  return api;
 })();
