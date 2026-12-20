@@ -1834,33 +1834,137 @@ textarea.form-control {
   }
 }
 
-/* ── RentUp Assistant Chat Drawer (Bottom-Right) ── */
+/* ── RentUp Assistant — Apple Tinted Liquid Glass Launcher & Drawer ── */
 .assistant-fab {
   position: fixed;
   right: 1.25rem;
   bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
   z-index: 850;
-  width: 3.375rem;
-  height: 3.375rem;
-  min-height: 3.375rem;
-  padding: 0;
+  height: 3.75rem;
+  min-width: 3.75rem;
+  min-height: 3.75rem;
+  padding: 0 1.25rem 0 1.125rem;
+  gap: 0;
   border-radius: var(--radius-pill);
-  box-shadow: var(--sheet-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  background: linear-gradient(155deg, rgba(98, 96, 232, 0.78), rgba(88, 86, 214, 0.62));
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent) 78%, rgba(255, 255, 255, 0.16)),
+    color-mix(in srgb, var(--accent) 62%, transparent)
+  );
+  backdrop-filter: blur(22px) saturate(210%);
+  -webkit-backdrop-filter: blur(22px) saturate(210%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    0 12px 32px rgba(88, 86, 214, 0.34),
+    0 3px 10px rgba(0, 0, 0, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.16);
+  overflow: hidden;
+  isolation: isolate;
+  transition:
+    padding 0.34s var(--ease-fluid),
+    transform 0.28s var(--ease-spring-soft),
+    box-shadow 0.24s ease,
+    opacity 0.2s ease,
+    filter 0.18s ease;
 }
 
-.assistant-fab i,
-.assistant-fab svg {
-  width: 22px;
-  height: 22px;
+.assistant-fab::before {
+  content: '';
+  position: absolute;
+  inset: 1px 1px 48% 1px;
+  border-radius: var(--radius-pill) var(--radius-pill) 50% 50%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0) 100%);
+  pointer-events: none;
+  z-index: 0;
 }
 
+[data-theme="dark"] .assistant-fab {
+  background: linear-gradient(155deg, rgba(108, 106, 240, 0.76), rgba(94, 92, 230, 0.56));
+  background: linear-gradient(
+    155deg,
+    color-mix(in srgb, var(--accent-light) 70%, transparent),
+    color-mix(in srgb, var(--accent) 56%, transparent)
+  );
+  border-color: rgba(255, 255, 255, 0.28);
+  box-shadow:
+    0 14px 36px rgba(94, 92, 230, 0.42),
+    0 4px 12px rgba(0, 0, 0, 0.42),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.42),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+}
+
+@media (hover: hover) {
+  .assistant-fab:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.06);
+    box-shadow:
+      0 16px 38px rgba(88, 86, 214, 0.42),
+      0 4px 12px rgba(0, 0, 0, 0.14),
+      inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+      inset 0 -1px 1px rgba(0, 0, 0, 0.16);
+  }
+}
+
+.assistant-fab-icon {
+  position: relative;
+  z-index: 1;
+  width: 1.5rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.assistant-fab-icon i,
+.assistant-fab-icon svg {
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.16));
+}
+
+.assistant-fab-label {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  overflow: hidden;
+  white-space: nowrap;
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+  max-width: 11rem;
+  margin-left: 0.55rem;
+  opacity: 1;
+  transition:
+    max-width 0.34s var(--ease-fluid),
+    margin-left 0.34s var(--ease-fluid),
+    opacity 0.2s ease;
+}
+
+/* Compact Liquid Glass circle on scroll or while drawer is open */
+.assistant-fab.is-compact {
+  padding: 0 1.125rem;
+}
+
+.assistant-fab.is-compact .assistant-fab-label {
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+}
+
+/* Desktop & Tablet Drawer (Taller) */
 .assistant-drawer {
   position: fixed;
   right: 1.25rem;
-  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
   z-index: 851;
-  width: min(24rem, calc(100vw - 2rem));
-  height: min(33rem, calc(100dvh - 7.5rem));
+  width: min(25rem, calc(100vw - 2.5rem));
+  height: min(40rem, calc(100dvh - 7.5rem));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -1893,6 +1997,7 @@ textarea.form-control {
   padding: 0.9375rem 1rem;
   border-bottom: 1px solid var(--divider);
   flex-shrink: 0;
+  touch-action: none;
 }
 
 .assistant-header-brand {
@@ -1927,20 +2032,22 @@ textarea.form-control {
 
 .assistant-messages {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: 0.875rem 1rem;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.9375rem 1rem;
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
+  gap: 0.6875rem;
   overscroll-behavior: contain;
 }
 
 .assistant-msg {
   max-width: 86%;
-  padding: 0.625rem 0.875rem;
+  padding: 0.6875rem 0.9375rem;
   border-radius: var(--radius-sm);
-  font-size: 0.875rem;
-  line-height: 1.45;
+  font-size: 0.9rem;
+  line-height: 1.48;
   word-wrap: break-word;
   white-space: pre-wrap;
 }
@@ -1991,18 +2098,39 @@ textarea.form-control {
   padding: 0.75rem 0.875rem;
   border-top: 1px solid var(--divider);
   flex-shrink: 0;
+  touch-action: none;
 }
 
+/* 16px font-size prevents iOS Safari / PWA auto-zoom on focus */
 .assistant-form .form-control {
-  min-height: 2.375rem;
-  padding: 0.5rem 0.8125rem;
-  font-size: 0.875rem;
+  min-height: 2.625rem;
+  padding: 0.5rem 0.9375rem;
+  font-size: 16px;
+  line-height: 1.35;
   border-radius: var(--radius-pill);
 }
 
 .assistant-form .btn-icon {
+  width: 2.625rem;
+  height: 2.625rem;
+  min-height: 2.625rem;
   flex-shrink: 0;
   border-radius: var(--radius-pill);
+}
+
+/* Mobile Full-Screen Static Chat Mode (WhatsApp / iMessage PWA Behavior) */
+html.assistant-mobile-open,
+body.assistant-mobile-open {
+  overflow: hidden !important;
+  overscroll-behavior: none !important;
+}
+
+body.assistant-mobile-open {
+  position: fixed !important;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
 }
 
 @media (max-width: 768px) {
@@ -2010,16 +2138,72 @@ textarea.form-control {
     right: 1rem;
     bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
   }
+
+  body.assistant-mobile-open .assistant-fab {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.84);
+  }
+
   .assistant-drawer {
-    left: 0.75rem;
-    right: 0.75rem;
-    width: auto;
-    bottom: calc(4.875rem + env(safe-area-inset-bottom, 0px));
-    height: min(30rem, calc(100dvh - 7rem));
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    z-index: 1200;
+    border-radius: 0;
+    border: none;
+    background: var(--bg-primary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+    transform: translate3d(0, 28px, 0);
+    transform-origin: center bottom;
+    transition:
+      opacity 0.2s ease,
+      transform 0.26s var(--ease-fluid),
+      visibility 0.2s ease;
+  }
+
+  .assistant-drawer.active {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .assistant-drawer .modal-header {
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 1rem 0.8125rem;
+    background: var(--sheet-bg);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+  }
+
+  .assistant-messages {
+    padding: 1rem;
+  }
+
+  .assistant-msg {
+    max-width: 88%;
+    font-size: 0.9375rem;
+  }
+
+  .assistant-form {
+    padding: 0.6875rem 0.875rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    background: var(--sheet-bg);
+    backdrop-filter: blur(28px) saturate(185%);
+    -webkit-backdrop-filter: blur(28px) saturate(185%);
+  }
+
+  .assistant-drawer.is-keyboard-open .assistant-form {
+    padding-bottom: 0.625rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .assistant-fab,
+  .assistant-fab-label,
   .assistant-drawer {
     transform: none !important;
     transition: opacity 150ms ease, visibility 150ms ease !important;
@@ -2028,10 +2212,16 @@ textarea.form-control {
 }
 
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .assistant-drawer {
+  .assistant-fab {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--accent) !important;
+  }
+  .assistant-drawer,
+  .assistant-drawer .modal-header,
+  .assistant-form {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: var(--bg-surface) !important;
   }
 }
-
