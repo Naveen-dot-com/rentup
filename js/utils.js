@@ -365,6 +365,245 @@ const Utils = (() => {
     });
   }
 
+  // ── RentUp AI Assistant Drawer (Bottom-Right) ──
+  const ASSISTANT_API_BASE = 'https://my-agent-service-544462328880.us-central1.run.app';
+  const ASSISTANT_APP_NAME = 'my_agent';
+  const ASSISTANT_STORE_KEY = 'assistant_chat_state';
+
+  function initAssistantDrawer() {
+    if (!$('.sidebar').length || document.getElementById('assistant-drawer')) return;
+
+    const getUserName = () => ((API.getUser() || {}).name || '').trim();
+    const getAgentUserId = () => {
+      const u = API.getUser() || {};
+      const raw = String(u.id || u.email || u.name || 'user');
+      return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'user';
+    };
+    const buildGreeting = () => {
+      const name = getUserName();
+      return name
+        ? `Hi ${name}! Ask me anything about your properties, rooms, or monthly bills.`
+        : `Hi there! Ask me anything about your properties, rooms, or monthly bills.`;
+    };
+    const makeSessionId = () => 'rentup_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+
+    const loadState = () => {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(ASSISTANT_STORE_KEY) || 'null');
+        if (saved && saved.sessionId && Array.isArray(saved.messages) && saved.messages.length) {
+          return saved;
+        }
+      } catch {}
+      return { sessionId: makeSessionId(), sessionReady: false, messages: [{ role: 'bot', text: buildGreeting() }] };
+    };
+
+    const saveState = (st) => {
+      try { sessionStorage.setItem(ASSISTANT_STORE_KEY, JSON.stringify(st)); } catch {}
+    };
+
+    const formatReplyHtml = (text) =>
+      escapeHtml(text).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+
+    const drawerHtml = `
+      <button type="button" class="btn btn-primary assistant-fab" id="assistant-fab" aria-label="Open RentUp Assistant" aria-expanded="false" aria-controls="assistant-drawer">
+        <i data-lucide="sparkles"></i>
+      </button>
+      <section class="glass-static assistant-drawer" id="assistant-drawer" role="dialog" aria-label="RentUp Assistant" aria-hidden="true">
+        <div class="modal-header">
+          <div class="assistant-header-brand">
+            <span class="badge badge-accent" style="width:2.125rem;height:2.125rem;padding:0;justify-content:center;flex-shrink:0" aria-hidden="true"><i data-lucide="sparkles" style="width:16px;height:16px"></i></span>
+            <div>
+              <h2>RentUp Assistant</h2>
+              <div class="assistant-status" id="assistant-status">Ready</div>
+            </div>
+          </div>
+          <div class="assistant-header-actions">
+            <button type="button" class="modal-close" id="assistant-reset" title="New chat" aria-label="New chat"><i data-lucide="rotate-ccw"></i></button>
+            <button type="button" class="modal-close" id="assistant-close" title="Close" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div class="assistant-messages" id="assistant-messages" aria-live="polite"></div>
+        <form class="assistant-form" id="assistant-form" autocomplete="off">
+          <input type="text" class="form-control" id="assistant-input" placeholder="Ask about rent, unpaid bills, rooms..." required>
+          <button type="submit" class="btn btn-primary btn-icon" id="assistant-send" aria-label="Send message">
+            <i data-lucide="send"></i>
+          </button>
+        </form>
+      </section>
+    `;
+
+    document.body.insertAdjacentHTML('beforeend', drawerHtml);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    let state = loadState();
+    let isBusy = false;
+    let warmupPromise = null;
+
+    const $fab = $('#assistant-fab');
+    const $drawer = $('#assistant-drawer');
+    const $messages = $('#assistant-messages');
+    const $input = $('#assistant-input');
+    const $send = $('#assistant-send');
+    const $status = $('#assistant-status');
+
+    const scrollToBottom = () => {
+      const el = $messages[0];
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+
+    const appendBubble = (role, text) => {
+      const cls = role === 'user' ? 'assistant-msg assistant-msg-user' : 'assistant-msg assistant-msg-bot';
+      $messages.append(`<div class="${cls}">${formatReplyHtml(text)}</div>`);
+      scrollToBottom();
+    };
+
+    const renderMessages = () => {
+      $messages.empty();
+      state.messages.forEach((m) => appendBubble(m.role, m.text));
+    };
+
+    const ensureSession = (forceNew = false) => {
+      if (forceNew) {
+        state.sessionId = makeSessionId();
+        state.sessionReady = false;
+        warmupPromise = null;
+      }
+      if (state.sessionReady) return Promise.resolve();
+      if (warmupPromise) return warmupPromise;
+
+      const uid = encodeURIComponent(getAgentUserId());
+      const sid = encodeURIComponent(state.sessionId);
+      warmupPromise = fetch(`${ASSISTANT_API_BASE}/apps/${ASSISTANT_APP_NAME}/users/${uid}/sessions/${sid}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      })
+        .then((res) => {
+          if (res.ok || res.status === 400 || res.status === 409) {
+            state.sessionReady = true;
+            saveState(state);
+            return;
+          }
+          throw new Error(`Session init failed (${res.status})`);
+        })
+        .catch((err) => {
+          warmupPromise = null;
+          throw err;
+        });
+
+      return warmupPromise;
+    };
+
+    const extractReply = (events) => {
+      if (!Array.isArray(events)) return '';
+      for (let i = events.length - 1; i >= 0; i--) {
+        const parts = events[i]?.content?.parts;
+        if (!Array.isArray(parts)) continue;
+        const texts = parts
+          .filter((p) => typeof p.text === 'string' && !p.thought)
+          .map((p) => p.text.trim())
+          .filter(Boolean);
+        if (texts.length) return texts.join('\n\n');
+      }
+      return '';
+    };
+
+    const callAgent = async (text, retried = false) => {
+      await ensureSession(false);
+      const res = await fetch(`${ASSISTANT_API_BASE}/run`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appName: ASSISTANT_APP_NAME,
+          userId: getAgentUserId(),
+          sessionId: state.sessionId,
+          newMessage: { role: 'user', parts: [{ text }] },
+        }),
+      });
+
+      if (!res.ok && !retried && (res.status === 404 || res.status === 500)) {
+        await ensureSession(true);
+        return callAgent(text, true);
+      }
+      if (!res.ok) throw new Error(`Assistant unavailable (${res.status})`);
+      const events = await res.json();
+      return extractReply(events) || "I couldn't get a reply right now. Please try again.";
+    };
+
+    const setOpen = (open) => {
+      if (open && state.messages.length === 1 && state.messages[0].role === 'bot') {
+        const freshGreeting = buildGreeting();
+        if (state.messages[0].text !== freshGreeting) {
+          state.messages[0].text = freshGreeting;
+          saveState(state);
+          renderMessages();
+        }
+      }
+      $drawer.toggleClass('active', open).attr('aria-hidden', String(!open));
+      $fab.attr('aria-expanded', String(open));
+      if (open) {
+        scrollToBottom();
+        ensureSession(false).catch(() => {});
+        if (window.innerWidth > 768) {
+          requestAnimationFrame(() => $input.trigger('focus'));
+        }
+      }
+    };
+
+    renderMessages();
+
+    $fab.on('click', () => setOpen(!$drawer.hasClass('active')));
+    $('#assistant-close').on('click', () => setOpen(false));
+    $('#assistant-reset').on('click', () => {
+      if (isBusy) return;
+      state = { sessionId: makeSessionId(), sessionReady: false, messages: [{ role: 'bot', text: buildGreeting() }] };
+      warmupPromise = null;
+      saveState(state);
+      renderMessages();
+      ensureSession(false).catch(() => {});
+    });
+
+    $(document).off('keydown.assistantEsc').on('keydown.assistantEsc', (e) => {
+      if (e.key === 'Escape' && $drawer.hasClass('active')) setOpen(false);
+    });
+
+    $('#assistant-form').on('submit', async (e) => {
+      e.preventDefault();
+      const text = $input.val().trim();
+      if (!text || isBusy) return;
+
+      isBusy = true;
+      $input.val('').prop('disabled', true);
+      $send.prop('disabled', true);
+      $status.text('Thinking...');
+
+      state.messages.push({ role: 'user', text });
+      saveState(state);
+      appendBubble('user', text);
+
+      const $typing = $('<div class="assistant-msg assistant-msg-bot assistant-typing" aria-label="Typing"><span></span><span></span><span></span></div>');
+      $messages.append($typing);
+      scrollToBottom();
+
+      try {
+        const reply = await callAgent(text);
+        $typing.remove();
+        state.messages.push({ role: 'bot', text: reply });
+        saveState(state);
+        appendBubble('bot', reply);
+      } catch (err) {
+        $typing.remove();
+        appendBubble('bot', 'Sorry, I could not reach the assistant right now. Please try again in a moment.');
+      } finally {
+        isBusy = false;
+        $input.prop('disabled', false);
+        $send.prop('disabled', false);
+        $status.text('Ready');
+        $input.trigger('focus');
+      }
+    });
+  }
+
   function initSidebar(activePage) {
     const user = API.getUser();
     if (user) {
@@ -416,6 +655,7 @@ const Utils = (() => {
       }
     });
     initProfileModal();
+    initAssistantDrawer();
   }
 
   function logout() { API.clearToken(); window.location.href = 'index.html'; }
