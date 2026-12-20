@@ -365,7 +365,7 @@ const Utils = (() => {
     });
   }
 
-  // ── RentUp AI Assistant Drawer (Bottom-Right) ──
+  // ── RentUp AI Assistant Drawer (Liquid Glass Launcher + Static Mobile Full-Screen) ──
   const ASSISTANT_API_BASE = 'https://my-agent-service-544462328880.us-central1.run.app';
   const ASSISTANT_APP_NAME = 'my_agent';
   const ASSISTANT_STORE_KEY = 'assistant_chat_state';
@@ -373,6 +373,7 @@ const Utils = (() => {
   function initAssistantDrawer() {
     if (!$('.sidebar').length || document.getElementById('assistant-drawer')) return;
 
+    const isMobileView = () => window.innerWidth <= 768;
     const getUserName = () => ((API.getUser() || {}).name || '').trim();
     const getAgentUserId = () => {
       const u = API.getUser() || {};
@@ -406,10 +407,11 @@ const Utils = (() => {
 
     const drawerHtml = `
       <button type="button" class="btn btn-primary assistant-fab" id="assistant-fab" aria-label="Open RentUp Assistant" aria-expanded="false" aria-controls="assistant-drawer">
-        <i data-lucide="sparkles"></i>
+        <span class="assistant-fab-icon" aria-hidden="true"><i data-lucide="sparkles"></i></span>
+        <span class="assistant-fab-label">RentUp Assistant</span>
       </button>
       <section class="glass-static assistant-drawer" id="assistant-drawer" role="dialog" aria-label="RentUp Assistant" aria-hidden="true">
-        <div class="modal-header">
+        <div class="modal-header" id="assistant-header">
           <div class="assistant-header-brand">
             <span class="badge badge-accent" style="width:2.125rem;height:2.125rem;padding:0;justify-content:center;flex-shrink:0" aria-hidden="true"><i data-lucide="sparkles" style="width:16px;height:16px"></i></span>
             <div>
@@ -424,7 +426,7 @@ const Utils = (() => {
         </div>
         <div class="assistant-messages" id="assistant-messages" aria-live="polite"></div>
         <form class="assistant-form" id="assistant-form" autocomplete="off">
-          <input type="text" class="form-control" id="assistant-input" placeholder="Ask about rent, unpaid bills, rooms..." required>
+          <input type="text" class="form-control" id="assistant-input" placeholder="Ask about rent, unpaid bills, rooms..." enterkeyhint="send" required>
           <button type="submit" class="btn btn-primary btn-icon" id="assistant-send" aria-label="Send message">
             <i data-lucide="send"></i>
           </button>
@@ -438,6 +440,9 @@ const Utils = (() => {
     let state = loadState();
     let isBusy = false;
     let warmupPromise = null;
+    let savedScrollY = 0;
+    let mobileLocked = false;
+    let baseViewportHeight = window.innerHeight;
 
     const $fab = $('#assistant-fab');
     const $drawer = $('#assistant-drawer');
@@ -445,6 +450,7 @@ const Utils = (() => {
     const $input = $('#assistant-input');
     const $send = $('#assistant-send');
     const $status = $('#assistant-status');
+    const drawerEl = $drawer[0];
 
     const scrollToBottom = () => {
       const el = $messages[0];
@@ -461,6 +467,91 @@ const Utils = (() => {
       $messages.empty();
       state.messages.forEach((m) => appendBubble(m.role, m.text));
     };
+
+    // Collapse "RentUp Assistant" label cleanly when scrolling down or when open
+    const updateFabCompact = () => {
+      const scrollTop = mobileLocked ? savedScrollY : (window.scrollY || document.documentElement.scrollTop || 0);
+      const compact = scrollTop > 24 || $drawer.hasClass('active');
+      $fab.toggleClass('is-compact', compact);
+    };
+
+    let scrollRaf = 0;
+    window.addEventListener('scroll', () => {
+      if (scrollRaf) return;
+      scrollRaf = requestAnimationFrame(() => {
+        scrollRaf = 0;
+        updateFabCompact();
+      });
+    }, { passive: true });
+
+    // Pin full-screen drawer to the exact visualViewport above the iOS keyboard
+    const syncMobileViewport = () => {
+      if (!mobileLocked || !$drawer.hasClass('active')) return;
+      const vv = window.visualViewport;
+      const vh = vv ? Math.round(vv.height) : window.innerHeight;
+      const offsetTop = vv ? Math.max(0, Math.round(vv.offsetTop)) : 0;
+      if (!vv || vh > baseViewportHeight) baseViewportHeight = Math.max(baseViewportHeight, vh);
+      const keyboardOpen = (baseViewportHeight - vh) > 110;
+
+      drawerEl.style.height = vh + 'px';
+      drawerEl.style.top = offsetTop + 'px';
+      drawerEl.style.bottom = 'auto';
+      $drawer.toggleClass('is-keyboard-open', keyboardOpen);
+
+      if (offsetTop > 0) window.scrollTo(0, 0);
+      scrollToBottom();
+    };
+
+    const lockMobilePage = () => {
+      if (mobileLocked) return;
+      savedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+      baseViewportHeight = window.visualViewport ? Math.round(window.visualViewport.height) : window.innerHeight;
+      mobileLocked = true;
+      document.documentElement.classList.add('assistant-mobile-open');
+      document.body.classList.add('assistant-mobile-open');
+      document.body.style.top = `-${savedScrollY}px`;
+      syncMobileViewport();
+    };
+
+    const unlockMobilePage = () => {
+      if (!mobileLocked) return;
+      mobileLocked = false;
+      $drawer.removeClass('is-keyboard-open');
+      drawerEl.style.height = '';
+      drawerEl.style.top = '';
+      drawerEl.style.bottom = '';
+      document.documentElement.classList.remove('assistant-mobile-open');
+      document.body.classList.remove('assistant-mobile-open');
+      document.body.style.top = '';
+
+      const prevBehavior = document.documentElement.style.scrollBehavior;
+      document.documentElement.style.scrollBehavior = 'auto';
+      window.scrollTo(0, savedScrollY);
+      requestAnimationFrame(() => {
+        document.documentElement.style.scrollBehavior = prevBehavior;
+      });
+    };
+
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncMobileViewport);
+      window.visualViewport.addEventListener('scroll', syncMobileViewport);
+    }
+    window.addEventListener('resize', () => {
+      if (!$drawer.hasClass('active')) return;
+      if (isMobileView()) {
+        lockMobilePage();
+        syncMobileViewport();
+      } else {
+        unlockMobilePage();
+      }
+    });
+
+    // Prevent rubber-band page drag when touching header or input bar on iOS
+    const preventBgDrag = (e) => {
+      if (mobileLocked) e.preventDefault();
+    };
+    document.getElementById('assistant-header')?.addEventListener('touchmove', preventBgDrag, { passive: false });
+    document.getElementById('assistant-form')?.addEventListener('touchmove', preventBgDrag, { passive: false });
 
     const ensureSession = (forceNew = false) => {
       if (forceNew) {
@@ -539,18 +630,44 @@ const Utils = (() => {
           renderMessages();
         }
       }
+
+      if (open && isMobileView()) {
+        if (window.AppleFluid?.closeMobileDrawer) AppleFluid.closeMobileDrawer();
+        lockMobilePage();
+      } else if (!open) {
+        $input.trigger('blur');
+        unlockMobilePage();
+      }
+
       $drawer.toggleClass('active', open).attr('aria-hidden', String(!open));
       $fab.attr('aria-expanded', String(open));
+      updateFabCompact();
+
       if (open) {
+        if (isMobileView()) requestAnimationFrame(syncMobileViewport);
         scrollToBottom();
         ensureSession(false).catch(() => {});
-        if (window.innerWidth > 768) {
+        if (!isMobileView()) {
           requestAnimationFrame(() => $input.trigger('focus'));
         }
       }
     };
 
     renderMessages();
+    updateFabCompact();
+
+    $input.on('focus', () => {
+      if (mobileLocked) {
+        setTimeout(syncMobileViewport, 60);
+        setTimeout(syncMobileViewport, 280);
+      }
+    });
+
+    $input.on('blur', () => {
+      if (mobileLocked) {
+        setTimeout(syncMobileViewport, 80);
+      }
+    });
 
     $fab.on('click', () => setOpen(!$drawer.hasClass('active')));
     $('#assistant-close').on('click', () => setOpen(false));
@@ -573,7 +690,7 @@ const Utils = (() => {
       if (!text || isBusy) return;
 
       isBusy = true;
-      $input.val('').prop('disabled', true);
+      $input.val('');
       $send.prop('disabled', true);
       $status.text('Thinking...');
 
@@ -596,10 +713,9 @@ const Utils = (() => {
         appendBubble('bot', 'Sorry, I could not reach the assistant right now. Please try again in a moment.');
       } finally {
         isBusy = false;
-        $input.prop('disabled', false);
         $send.prop('disabled', false);
         $status.text('Ready');
-        $input.trigger('focus');
+        if (!isMobileView()) $input.trigger('focus');
       }
     });
   }
