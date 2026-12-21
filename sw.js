@@ -1,5 +1,5 @@
 // RentUp v2 — Service Worker
-const CACHE_NAME = 'rentup-v42';
+const CACHE_NAME = 'rentup-v43';
 const ASSETS = [
   './',
   './index.html',
@@ -11,9 +11,10 @@ const ASSETS = [
   './tenant.html',
   './css/style.css?v=42',
   './css/onboarding.css?v=41',
+  './js/theme-boot.js?v=43',
   './js/i18n.js?v=39',
   './js/api.js?v=39',
-  './js/utils.js?v=39',
+  './js/utils.js?v=43',
   './js/fluid.js?v=36',
   './js/auth.js?v=36',
   './js/dashboard.js?v=36',
@@ -57,6 +58,11 @@ self.addEventListener('fetch', e => {
   if (!e.request.url.startsWith(self.location.origin)) return;
   if (e.request.url.includes('/api/')) return;
   if (e.request.headers.get('Authorization')) return;
+  const reqUrl = new URL(e.request.url);
+  if (reqUrl.searchParams.has('t')) {
+    e.respondWith(fetch(e.request).catch(() => caches.match('./tenant.html')));
+    return;
+  }
   e.respondWith(
     fetch(e.request).then(res => {
       if (res && res.ok) {

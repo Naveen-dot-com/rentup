@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="color-scheme" content="light dark">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://rentup-api.n-k-dubey1997.workers.dev https://my-agent-service-544462328880.us-central1.run.app https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://code.jquery.com/jquery-3.7.1.min.js https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://rentup-api.n-k-dubey1997.workers.dev https://my-agent-service-544462328880.us-central1.run.app https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'self';">
   <title>RentUp — Billing</title>
   <meta name="description" content="Generate and manage monthly bills for your rental properties.">
   <link rel="manifest" href="manifest.json">
@@ -25,7 +25,7 @@
   <link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167.png">
   <link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152.png">
   <link rel="apple-touch-icon" sizes="120x120" href="apple-touch-icon-120.png">
-  <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('rentup_theme')||'light');</script>
+  <script src="js/theme-boot.js?v=43"></script>
   <link rel="stylesheet" href="css/style.css?v=42">
 </head>
 <body>
@@ -44,7 +44,7 @@
         <a href="properties.html" class="nav-link" data-page="properties"><i data-lucide="building-2"></i> <span data-i18n="nav_properties">Properties</span></a>
         <a href="settings.html" class="nav-link" data-page="settings"><i data-lucide="settings"></i> <span data-i18n="nav_settings">Settings</span></a>
       </nav>
-      <div class="nav-bottom"><button type="button" class="user-info" id="btn-user-profile" aria-label="Account & Profile"><div class="user-avatar">U</div><div class="user-info-text"><div class="user-name">User</div><div class="user-email">user@email.com</div></div><i data-lucide="chevron-right" class="user-info-chevron"></i></button><button type="button" class="nav-link" onclick="Utils.logout()"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
+      <div class="nav-bottom"><button type="button" class="user-info" id="btn-user-profile" aria-label="Account & Profile"><div class="user-avatar">U</div><div class="user-info-text"><div class="user-name">User</div><div class="user-email">user@email.com</div></div><i data-lucide="chevron-right" class="user-info-chevron"></i></button><button type="button" class="nav-link" id="btn-logout"><i data-lucide="log-out"></i> <span data-i18n="nav_signout">Sign Out</span></button></div>
     </aside>
     <main class="main-content">
       <div class="top-bar"><button type="button" class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme"><i data-lucide="moon"></i></button><button type="button" class="top-bar-btn" id="btn-toggle-lang" title="Language" aria-label="Switch language">हि</button></div>
@@ -89,7 +89,7 @@
       <!-- Bill Modal -->
       <div class="modal-overlay" id="bill-modal">
         <div class="modal glass-static">
-          <div class="modal-header"><h2 id="bill-modal-title" data-i18n="bill_new_title">New Bill</h2><button type="button" class="modal-close" aria-label="Close" onclick="$('#bill-modal').removeClass('active')">✕</button></div>
+          <div class="modal-header"><h2 id="bill-modal-title" data-i18n="bill_new_title">New Bill</h2><button type="button" class="modal-close" aria-label="Close" data-close-modal="bill-modal">✕</button></div>
           <form id="bill-form">
             <input type="hidden" id="bill-id">
             <div class="form-group"><label data-i18n="th_property">Property</label><select id="bill-property" class="form-control" required><option value="" data-i18n="bill_select_property">Select property</option></select></div>
@@ -102,7 +102,7 @@
             <div class="form-group"><label data-i18n="bill_gas_units">Gas Units</label><input type="number" id="bill-gas-units" class="form-control" placeholder="0" min="0" step="0.1"></div>
             <div class="form-group"><label data-i18n="bill_gas_amount">Gas Amount</label><input type="number" id="bill-gas-amount" class="form-control" placeholder="0" min="0" step="1"></div>
             <div class="form-group"><label data-i18n="bill_notes">Notes</label><textarea id="bill-notes" class="form-control"></textarea></div>
-            <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="$('#bill-modal').removeClass('active')" data-i18n="cancel">Cancel</button><button type="submit" class="btn btn-primary" data-i18n="bill_save">Save Bill</button></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-close-modal="bill-modal" data-i18n="cancel">Cancel</button><button type="submit" class="btn btn-primary" data-i18n="bill_save">Save Bill</button></div>
           </form>
         </div>
       </div>
@@ -116,7 +116,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
   <script src="js/i18n.js?v=39"></script>
   <script src="js/api.js?v=39"></script>
-  <script src="js/utils.js?v=39"></script>
+  <script src="js/utils.js?v=43"></script>
   <script src="js/fluid.js?v=36"></script>
   <script src="js/billing.js?v=36"></script>
 </body>

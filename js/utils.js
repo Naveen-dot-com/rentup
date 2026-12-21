@@ -197,7 +197,7 @@ const Utils = (() => {
             <div class="sheet-grabber" aria-hidden="true"></div>
             <div class="modal-header">
               <h2 id="profile-modal-title" data-i18n="profile_title">${escapeHtml(t('profile_title'))}</h2>
-              <button type="button" class="modal-close" aria-label="Close" onclick="$('#profile-modal').removeClass('active')">✕</button>
+              <button type="button" class="modal-close" aria-label="Close" data-close-modal="profile-modal">✕</button>
             </div>
             <div class="profile-sheet-user">
               <div class="profile-avatar-wrap">
@@ -229,7 +229,7 @@ const Utils = (() => {
               </div>
               <div class="profile-sync-note" id="profile-backend-note" style="display:none"></div>
               <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" onclick="$('#profile-modal').removeClass('active')" data-i18n="cancel">${escapeHtml(t('cancel'))}</button>
+                <button type="button" class="btn btn-secondary" data-close-modal="profile-modal" data-i18n="cancel">${escapeHtml(t('cancel'))}</button>
                 <button type="submit" class="btn btn-primary" id="btn-save-password" data-i18n="profile_password_save">${escapeHtml(t('profile_password_save'))}</button>
               </div>
             </form>
@@ -824,6 +824,7 @@ const Utils = (() => {
         }
       }
     });
+    $(document).off('click.logoutBtn', '#btn-logout').on('click.logoutBtn', '#btn-logout', logout);
     initProfileModal();
     initAssistantDrawer();
   }
@@ -876,17 +877,20 @@ const Utils = (() => {
       'border:none;pointer-events:none;opacity:0;z-index:-1;background:#ffffff;';
     document.body.appendChild(iframe);
 
+    const safeLang = getLang() === 'hi' ? 'hi' : 'en';
+    const safeFontUrl = escapeHtml(fontUrl);
+
     const iDoc = iframe.contentDocument;
     iDoc.open();
     iDoc.write(`<!DOCTYPE html>
-<html lang="${getLang()}">
+<html lang="${safeLang}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
     @font-face {
       font-family: 'RentUpDevanagari';
-      src: url('${fontUrl}') format('truetype');
+      src: url('${safeFontUrl}') format('truetype');
       font-weight: 100 900;
       font-style: normal;
     }
@@ -1321,6 +1325,15 @@ const Utils = (() => {
     generateApplePDF,
   };
 })();
+
+if (typeof document !== 'undefined') {
+  document.addEventListener('click', (e) => {
+    const closeBtn = e.target.closest('[data-close-modal]');
+    if (!closeBtn) return;
+    const modalId = closeBtn.getAttribute('data-close-modal');
+    if (modalId) document.getElementById(modalId)?.classList.remove('active');
+  });
+}
 
 if ('serviceWorker' in navigator && /^https?:$/.test(window.location.protocol)) {
   window.addEventListener('load', () => {

@@ -453,10 +453,14 @@ export async function handleTenantChat(request, env, token, corsHeaders = {}, op
     }
   } else if (typeof options.checkRateLimit === 'function') {
     const ip = request.headers.get('CF-Connecting-IP') || 'unknown';
-    const key = `tenant_chat:${ip}:${await sha256Prefix(token, 12)}`;
-    const ok = await options.checkRateLimit(key, 20, 60);
-    if (!ok) {
+    const tokenHash = await sha256Prefix(token, 12);
+    const ipOk = await options.checkRateLimit(`tenant_chat:${ip}:${tokenHash}`, 20, 60, { failClosed: true });
+    if (!ipOk) {
       return jsonResponse({ error: 'Too many requests. Please try again shortly.' }, 429, corsHeaders);
+    }
+    const dayOk = await options.checkRateLimit(`tenant_chat_day:${tokenHash}`, 120, 86400, { failClosed: true });
+    if (!dayOk) {
+      return jsonResponse({ error: 'Daily chat limit reached for this link. Please try again tomorrow.' }, 429, corsHeaders);
     }
   }
 
