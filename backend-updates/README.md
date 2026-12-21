@@ -31,14 +31,16 @@ This adds `rooms.share_token` (`TEXT`), `rooms.share_enabled` (`INTEGER NOT NULL
    namespace_id = "1001"
    simple = { limit = 20, period = 60 }
    ```
-5. Choose **one** AI backend secret configuration:
-   - **Approach A (Recommended — Scoped ADK `tenant_agent` on Cloud Run):**
+5. Choose **one** AI backend configuration (checked in priority order):
+   - **Approach A (Highest Priority — Scoped ADK `tenant_agent` on Cloud Run):**
      - `TENANT_AGENT_URL` = your Cloud Run base URL (keep `TENANT_AGENT_APP_NAME=tenant_agent`)
      - Optional `TENANT_AGENT_API_KEY` if your Cloud Run proxy checks a bearer secret.
      - Note: if your Cloud Run service is the same service as `my_agent`, consider authenticating requests so tenants cannot directly hit `my_agent`. The browser never receives `TENANT_AGENT_URL`.
-   - **Approach B (Built-in Worker-scoped Gemini fallback when `TENANT_AGENT_URL` is unset):**
+   - **Approach B (Worker-scoped Gemini fallback when `TENANT_AGENT_URL` is unset):**
      - `GEMINI_API_KEY` (via `wrangler secret put GEMINI_API_KEY`)
      - Optional `GEMINI_MODEL` (defaults to `gemini-2.5-flash`).
+   - **Approach C (Worker-scoped Cloudflare Workers AI fallback — currently active on `rentup-api`):**
+     - Attach Workers AI binding `AI` (already bound on `rentup-api`; uses `@cf/meta/llama-3.3-70b-instruct-fp8-fast`, overridable via `TENANT_AI_MODEL`). No external API key required.
 
 ---
 
