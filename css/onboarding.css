@@ -1,0 +1,705 @@
+/* ============================================================
+   RentUp — First-Time Navigation Spotlight Tour (Self-Contained)
+   Apple Liquid Glass aesthetic · Light/Dark · Mobile-first · A11y
+   Does NOT modify any existing RentUp stylesheet rules.
+   ============================================================ */
+
+.rt-tour-root {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  font-family: var(--font-body, -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif);
+}
+
+.rt-tour-root.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rt-tour-root.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Full-viewport SVG spotlight overlay with smooth animated cutout */
+.rt-tour-svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: auto;
+}
+
+.rt-tour-backdrop {
+  fill: rgba(12, 14, 24, 0.56);
+  transition: fill 0.25s ease;
+}
+
+[data-theme="dark"] .rt-tour-backdrop {
+  fill: rgba(0, 0, 0, 0.72);
+}
+
+.rt-tour-cutout {
+  fill: #000000;
+  transition:
+    x 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    y 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    rx 0.3s ease,
+    ry 0.3s ease;
+}
+
+/* Luminous focus ring + subtle beacon pulse around active element */
+.rt-tour-ring {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  border-radius: 14px;
+  pointer-events: none;
+  opacity: 0;
+  border: 2px solid color-mix(in srgb, var(--accent, #5856d6) 88%, #ffffff);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--accent, #5856d6) 24%, transparent),
+    0 0 28px color-mix(in srgb, var(--accent, #5856d6) 38%, transparent),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  transition:
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.3s ease,
+    opacity 0.24s ease;
+  z-index: 2005;
+}
+
+.rt-tour-ring.is-active {
+  opacity: 1;
+}
+
+.rt-tour-ring::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: inherit;
+  border: 2px solid color-mix(in srgb, var(--accent, #5856d6) 55%, transparent);
+  animation: rtTourPulse 2.1s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+@keyframes rtTourPulse {
+  0% {
+    transform: scale(0.98);
+    opacity: 0.72;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.06);
+    opacity: 0;
+  }
+}
+
+/* Liquid Glass Popover / Hero Card */
+.rt-tour-card {
+  position: fixed;
+  z-index: 2010;
+  width: min(24.5rem, calc(100vw - 1.5rem));
+  border-radius: 22px;
+  padding: 1.375rem 1.375rem 1.1875rem;
+  color: var(--text-primary, #1d1d1f);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(36px) saturate(195%);
+  -webkit-backdrop-filter: blur(36px) saturate(195%);
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  box-shadow:
+    0 24px 64px rgba(15, 23, 42, 0.24),
+    0 4px 16px rgba(0, 0, 0, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+  pointer-events: auto;
+  overflow: visible;
+  transform: translate3d(0, 10px, 0) scale(0.97);
+  opacity: 0;
+  transition:
+    top 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    bottom 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.22s ease;
+}
+
+[data-theme="dark"] .rt-tour-card {
+  background: rgba(28, 28, 32, 0.88);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 28px 72px rgba(0, 0, 0, 0.68),
+    0 4px 16px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.rt-tour-card.is-shown {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+/* Soft ambient top glow inside the card */
+.rt-tour-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(14rem 7rem at 14% 0%, color-mix(in srgb, var(--accent, #5856d6) 15%, transparent), transparent 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.rt-tour-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Centered hero / completion card variant */
+.rt-tour-card.is-centered {
+  top: 50%;
+  left: 50%;
+  width: min(28rem, calc(100vw - 1.5rem));
+  padding: 2rem 1.875rem 1.5rem;
+  transform: translate3d(-50%, -47%, 0) scale(0.95);
+  text-align: center;
+}
+
+.rt-tour-card.is-centered.is-shown {
+  transform: translate3d(-50%, -50%, 0) scale(1);
+}
+
+/* Directional pointer arrow (desktop spotlight steps) */
+.rt-tour-arrow {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  background: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  transform: rotate(45deg);
+  pointer-events: none;
+  display: none;
+  z-index: 0;
+}
+
+[data-theme="dark"] .rt-tour-arrow {
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.rt-tour-card[data-side="right"] .rt-tour-arrow {
+  display: block;
+  left: -8px;
+  border-right: none;
+  border-top: none;
+}
+
+.rt-tour-card[data-side="left"] .rt-tour-arrow {
+  display: block;
+  right: -8px;
+  border-left: none;
+  border-bottom: none;
+}
+
+.rt-tour-card[data-side="bottom"] .rt-tour-arrow {
+  display: block;
+  top: -8px;
+  border-right: none;
+  border-bottom: none;
+}
+
+.rt-tour-card[data-side="top"] .rt-tour-arrow {
+  display: block;
+  bottom: -8px;
+  border-left: none;
+  border-top: none;
+}
+
+/* Top bar inside popover (step counter + Skip button) */
+.rt-tour-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.rt-tour-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.6875rem;
+  border-radius: 9999px;
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent-light, #4a47c7);
+  background: var(--accent-glow, rgba(88, 86, 214, 0.12));
+}
+
+.rt-tour-skip {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted, #6e6e73);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.rt-tour-skip:hover {
+  color: var(--text-primary, #1d1d1f);
+  background: rgba(120, 120, 128, 0.14);
+}
+
+/* Step content header with icon tile */
+.rt-tour-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.625rem;
+}
+
+.rt-tour-icon {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 13px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent, #5856d6) 96%, #a5a4ff),
+    var(--accent, #5856d6)
+  );
+  box-shadow:
+    0 8px 20px color-mix(in srgb, var(--accent, #5856d6) 35%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.42);
+}
+
+.rt-tour-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.rt-tour-title {
+  margin: 0;
+  font-family: var(--font-heading, -apple-system, BlinkMacSystemFont, 'SF Pro Display', system-ui, sans-serif);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: var(--text-primary, #1d1d1f);
+}
+
+.rt-tour-subtitle {
+  margin: 0.1875rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted, #6e6e73);
+  font-weight: 500;
+}
+
+.rt-tour-desc {
+  margin: 0 0 0.875rem;
+  font-size: 0.9rem;
+  line-height: 1.52;
+  color: var(--text-secondary, #515154);
+}
+
+/* Centered hero / done artwork */
+.rt-tour-hero-badge {
+  position: relative;
+  width: 4.5rem;
+  height: 4.5rem;
+  margin: 0 auto 1.125rem;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent, #5856d6) 90%, #b4b3ff),
+    color-mix(in srgb, var(--accent, #5856d6) 92%, #2f2c9a)
+  );
+  box-shadow:
+    0 16px 36px color-mix(in srgb, var(--accent, #5856d6) 42%, transparent),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.55);
+}
+
+.rt-tour-hero-badge.is-success {
+  background: linear-gradient(145deg, #34c759, #1b8a3e);
+  box-shadow:
+    0 16px 36px rgba(27, 138, 62, 0.36),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.5);
+}
+
+.rt-tour-hero-badge svg {
+  width: 34px;
+  height: 34px;
+}
+
+.rt-tour-card.is-centered .rt-tour-title {
+  font-size: 1.45rem;
+  letter-spacing: -0.025em;
+  margin-bottom: 0.45rem;
+}
+
+.rt-tour-card.is-centered .rt-tour-desc {
+  max-width: 23rem;
+  margin: 0 auto 1.125rem;
+}
+
+/* Feature grid chips on Welcome screen */
+.rt-tour-features {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  text-align: left;
+}
+
+.rt-tour-feature {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5625rem 0.6875rem;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-primary, #1d1d1f);
+  background: var(--input-bg, rgba(118, 118, 128, 0.09));
+  border: 1px solid var(--glass-border, rgba(0, 0, 0, 0.06));
+}
+
+.rt-tour-feature svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent-light, #4a47c7);
+  flex-shrink: 0;
+}
+
+/* Compact menu map inside the Sidebar step */
+.rt-tour-map {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  margin: 0 0 0.9375rem;
+  padding: 0.5rem;
+  border-radius: 12px;
+  background: var(--input-bg, rgba(118, 118, 128, 0.08));
+  border: 1px solid var(--glass-border, rgba(0, 0, 0, 0.06));
+}
+
+.rt-tour-map-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary, #515154);
+  padding: 0.1875rem 0.25rem;
+}
+
+.rt-tour-map-item strong {
+  color: var(--text-primary, #1d1d1f);
+  font-weight: 650;
+}
+
+.rt-tour-map-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent, #5856d6);
+  flex-shrink: 0;
+}
+
+/* Thin subtle tip callout */
+.rt-tour-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding: 0.5rem 0.6875rem;
+  margin-bottom: 0.9375rem;
+  border-radius: 10px;
+  font-size: 0.79rem;
+  line-height: 1.42;
+  color: var(--accent-light, #4a47c7);
+  background: var(--accent-glow, rgba(88, 86, 214, 0.1));
+}
+
+.rt-tour-tip svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* Linear progress rail */
+.rt-tour-progress-bar {
+  height: 3px;
+  width: 100%;
+  border-radius: 9999px;
+  background: var(--input-bg, rgba(118, 118, 128, 0.14));
+  overflow: hidden;
+  margin-bottom: 0.875rem;
+}
+
+.rt-tour-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    var(--accent, #5856d6),
+    color-mix(in srgb, var(--accent-light, #8987f7) 90%, #32d4c2)
+  );
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Footer: dots + navigation buttons */
+.rt-tour-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.625rem;
+}
+
+.rt-tour-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+
+.rt-tour-dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: var(--text-muted, #8e8e93);
+  opacity: 0.34;
+  cursor: pointer;
+  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, background-color 0.2s ease;
+}
+
+.rt-tour-dot.is-active {
+  width: 18px;
+  opacity: 1;
+  background: var(--accent, #5856d6);
+}
+
+.rt-tour-dot.is-done {
+  opacity: 0.65;
+  background: var(--accent, #5856d6);
+}
+
+.rt-tour-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4375rem;
+  margin-left: auto;
+}
+
+.rt-tour-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3125rem;
+  border: none;
+  border-radius: 11px;
+  padding: 0.5625rem 0.9375rem;
+  min-height: 2.375rem;
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.16s ease, background-color 0.16s ease;
+}
+
+.rt-tour-btn:active {
+  transform: scale(0.96);
+}
+
+.rt-tour-btn-primary {
+  color: #ffffff;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--accent, #5856d6) 94%, #8987f7),
+    var(--accent, #5856d6)
+  );
+  box-shadow:
+    0 6px 18px color-mix(in srgb, var(--accent, #5856d6) 34%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.rt-tour-btn-primary:hover {
+  filter: brightness(1.06);
+}
+
+.rt-tour-btn-secondary {
+  color: var(--text-primary, #1d1d1f);
+  background: var(--input-bg, rgba(118, 118, 128, 0.12));
+  border: 1px solid var(--glass-border, rgba(0, 0, 0, 0.08));
+}
+
+.rt-tour-btn-secondary:hover {
+  background: var(--glass-hover, rgba(118, 118, 128, 0.2));
+}
+
+.rt-tour-card.is-centered .rt-tour-actions {
+  width: 100%;
+  justify-content: center;
+  margin-top: 0.25rem;
+}
+
+.rt-tour-card.is-centered .rt-tour-btn-primary {
+  flex: 1;
+  max-width: 14rem;
+}
+
+.rt-tour-kbd-row {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-size: 0.7rem;
+  color: var(--text-muted, #6e6e73);
+}
+
+.rt-tour-kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 0.67rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--input-bg, rgba(118, 118, 128, 0.12));
+  border: 1px solid var(--glass-border, rgba(0, 0, 0, 0.1));
+  color: var(--text-secondary, #515154);
+}
+
+/* Mobile sheet adaptation (never overlaps spotlight target!) */
+@media (max-width: 768px) {
+  .rt-tour-card:not(.is-centered) {
+    left: 0.75rem !important;
+    right: 0.75rem !important;
+    width: auto;
+    max-width: none;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+    top: auto;
+    padding: 1.125rem 1.125rem 1rem;
+  }
+
+  .rt-tour-card.is-mobile-top:not(.is-centered) {
+    bottom: auto;
+    top: calc(0.75rem + env(safe-area-inset-top, 0px));
+  }
+
+  .rt-tour-arrow {
+    display: none !important;
+  }
+
+  .rt-tour-kbd-row {
+    display: none;
+  }
+
+  .rt-tour-features {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rt-tour-footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.625rem;
+  }
+
+  .rt-tour-dots {
+    justify-content: center;
+  }
+
+  .rt-tour-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .rt-tour-actions .rt-tour-btn {
+    flex: 1;
+  }
+}
+
+/* Subtle celebratory sparkles on completion card */
+.rt-tour-confetti {
+  position: absolute;
+  inset: -14px -18px auto;
+  height: 92px;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.rt-tour-confetti span {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: rtTourPop 1.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes rtTourPop {
+  0% {
+    transform: translateY(34px) scale(0.4) rotate(0deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(-8px) scale(1) rotate(140deg);
+    opacity: 0;
+  }
+}
+
+/* Accessibility: Reduced Motion, Reduced Transparency, High Contrast */
+@media (prefers-reduced-motion: reduce) {
+  .rt-tour-root,
+  .rt-tour-cutout,
+  .rt-tour-ring,
+  .rt-tour-card,
+  .rt-tour-progress-fill,
+  .rt-tour-dot {
+    transition: opacity 150ms ease !important;
+  }
+  .rt-tour-ring::after,
+  .rt-tour-confetti span {
+    animation: none !important;
+    display: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .rt-tour-card,
+  [data-theme="dark"] .rt-tour-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--bg-surface, #ffffff) !important;
+    border: 1.5px solid var(--glass-border, rgba(128, 128, 128, 0.5)) !important;
+  }
+}
