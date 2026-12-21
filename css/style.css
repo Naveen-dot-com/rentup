@@ -1622,18 +1622,38 @@ textarea.form-control {
     max-width: 100%;
     width: 100%;
     padding: 1rem;
-    padding-top: 4.5rem;
+    padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
     overflow-x: clip;
+  }
+
+  .hamburger {
+    top: calc(0.75rem + env(safe-area-inset-top, 0px));
+    left: 1rem;
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .top-bar {
     position: fixed;
-    top: 1rem;
-    right: 1rem;
+    top: 0;
+    left: 0;
+    right: 0;
     margin-bottom: 0;
-    padding: 0;
+    padding: calc(0.75rem + env(safe-area-inset-top, 0px)) 1rem 0.75rem;
+    min-height: calc(4rem + env(safe-area-inset-top, 0px));
     z-index: 195;
     pointer-events: none;
+    background: transparent;
+    border-bottom: 1px solid transparent;
+    transition:
+      background-color 0.22s ease,
+      border-color 0.22s ease,
+      box-shadow 0.22s ease;
+  }
+
+  .top-bar-btn {
+    width: 2.5rem;
+    height: 2.5rem;
   }
 
   .top-bar > * {
@@ -1641,22 +1661,22 @@ textarea.form-control {
   }
 
   .top-bar::before {
-    content: '';
-    display: block;
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 4.75rem;
-    pointer-events: none;
-    opacity: 0;
-    background: linear-gradient(to bottom, var(--bg-primary) 15%, var(--chrome-bg) 70%, transparent 100%);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    mask-image: linear-gradient(to bottom, black 62%, transparent 100%);
-    -webkit-mask-image: linear-gradient(to bottom, black 62%, transparent 100%);
-    transition: opacity 0.25s ease;
-    z-index: -1;
+    display: none;
+  }
+
+  .top-bar.is-scrolled {
+    background: rgba(245, 245, 247, 0.84);
+    background: color-mix(in srgb, var(--bg-primary) 84%, transparent);
+    backdrop-filter: blur(24px) saturate(185%);
+    -webkit-backdrop-filter: blur(24px) saturate(185%);
+    border-bottom-color: var(--glass-border);
+    box-shadow: 0 1px 10px rgba(0, 0, 0, 0.04);
+  }
+
+  [data-theme="dark"] .top-bar.is-scrolled {
+    background: rgba(0, 0, 0, 0.82);
+    background: color-mix(in srgb, var(--bg-primary) 82%, transparent);
+    box-shadow: 0 1px 12px rgba(0, 0, 0, 0.28);
   }
 
   .section-divider {
@@ -1666,10 +1686,6 @@ textarea.form-control {
 
   .section-divider input.form-control {
     width: 100% !important;
-  }
-
-  .top-bar.is-scrolled::before {
-    opacity: 1;
   }
 
   .stats-grid {
@@ -1805,7 +1821,8 @@ textarea.form-control {
   .top-bar-btn,
   .hamburger,
   .toast,
-  .top-bar::before {
+  .top-bar::before,
+  .top-bar.is-scrolled {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
     background: var(--bg-surface) !important;
@@ -2259,7 +2276,7 @@ body.assistant-mobile-open {
 
 @media (max-width: 768px) {
   .tenant-shell {
-    padding: 4.5rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding: calc(4.75rem + env(safe-area-inset-top, 0px)) 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
   }
 
   #tenant-bills-table tbody td {
