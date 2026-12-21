@@ -370,11 +370,23 @@ const Utils = (() => {
   const ASSISTANT_APP_NAME = 'my_agent';
   const ASSISTANT_STORE_KEY = 'assistant_chat_state';
 
-  function initAssistantDrawer() {
-    if (!$('.sidebar').length || document.getElementById('assistant-drawer')) return;
+  function initAssistantDrawer(options = {}) {
+    const isTenant = options && options.mode === 'tenant';
+    const tenantToken = isTenant ? String(options.token || '').trim() : '';
+    const tenantApiBase = String((options && options.apiBase) || 'https://rentup-api.n-k-dubey1997.workers.dev').replace(/\/+$/, '');
+    const tenantUserName = isTenant ? String(options.userName || '').trim() : '';
+    const storeKey = isTenant
+      ? `assistant_tenant_chat_${tenantToken.slice(0, 12)}`
+      : ASSISTANT_STORE_KEY;
+
+    if (isTenant) {
+      if (!tenantToken || document.getElementById('assistant-drawer')) return;
+    } else if (!$('.sidebar').length || document.getElementById('assistant-drawer')) {
+      return;
+    }
 
     const isMobileView = () => window.innerWidth <= 768;
-    const getUserName = () => ((API.getUser() || {}).name || '').trim();
+    const getUserName = () => isTenant ? tenantUserName : ((API.getUser() || {}).name || '').trim();
     const getAgentUserId = () => {
       const u = API.getUser() || {};
       const raw = String(u.id || u.email || u.name || 'user');
@@ -382,15 +394,20 @@ const Utils = (() => {
     };
     const buildGreeting = () => {
       const name = getUserName();
+      if (isTenant) {
+        return name
+          ? t('tenant_assistant_greeting', { name })
+          : t('tenant_assistant_greeting_anon');
+      }
       return name
         ? `Hi ${name}! Ask me anything about your properties, rooms, or monthly bills.`
         : `Hi there! Ask me anything about your properties, rooms, or monthly bills.`;
     };
-    const makeSessionId = () => 'rentup_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    const makeSessionId = () => (isTenant ? 'tenant_' : 'rentup_') + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
 
     const loadState = () => {
       try {
-        const saved = JSON.parse(sessionStorage.getItem(ASSISTANT_STORE_KEY) || 'null');
+        const saved = JSON.parse(sessionStorage.getItem(storeKey) || 'null');
         if (saved && saved.sessionId && Array.isArray(saved.messages) && saved.messages.length) {
           return saved;
         }
@@ -399,7 +416,7 @@ const Utils = (() => {
     };
 
     const saveState = (st) => {
-      try { sessionStorage.setItem(ASSISTANT_STORE_KEY, JSON.stringify(st)); } catch {}
+      try { sessionStorage.setItem(storeKey, JSON.stringify(st)); } catch {}
     };
 
     const formatReplyHtml = (text) =>
@@ -426,7 +443,7 @@ const Utils = (() => {
         </div>
         <div class="assistant-messages" id="assistant-messages" aria-live="polite"></div>
         <form class="assistant-form" id="assistant-form" autocomplete="off">
-          <input type="text" class="form-control" id="assistant-input" placeholder="Ask about rent, unpaid bills, rooms..." enterkeyhint="send" required>
+          <input type="text" class="form-control" id="assistant-input" placeholder="${escapeHtml(isTenant ? t('tenant_assistant_placeholder') : 'Ask about rent, unpaid bills, rooms...')}" enterkeyhint="send" required>
           <button type="submit" class="btn btn-primary btn-icon" id="assistant-send" aria-label="Send message">
             <i data-lucide="send"></i>
           </button>
@@ -554,6 +571,13 @@ const Utils = (() => {
     document.getElementById('assistant-form')?.addEventListener('touchmove', preventBgDrag, { passive: false });
 
     const ensureSession = (forceNew = false) => {
+      if (isTenant) {
+        if (forceNew) {
+          state.sessionId = makeSessionId();
+          state.sessionReady = false;
+        }
+        return Promise.resolve();
+      }
       if (forceNew) {
         state.sessionId = makeSessionId();
         state.sessionReady = false;
@@ -600,6 +624,33 @@ const Utils = (() => {
     };
 
     const callAgent = async (text, retried = false) => {
+      if (isTenant) {
+        const res = await fetch(`${tenantApiBase}/api/tenant/${encodeURIComponent(tenantToken)}/chat`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: text,
+            sessionId: state.sessionId,
+          }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const err = new Error(
+            res.status === 404
+              ? (data.error || 'Link invalid or disabled')
+              : (data.error || `Assistant unavailable (${res.status})`)
+          );
+          err.status = res.status;
+          throw err;
+        }
+        if (data && typeof data.sessionId === 'string' && data.sessionId) {
+          state.sessionId = data.sessionId;
+          saveState(state);
+        }
+        return (data && typeof data.reply === 'string' && data.reply.trim())
+          ? data.reply.trim()
+          : "I couldn't get a reply right now. Please try again.";
+      }
       await ensureSession(false);
       const res = await fetch(`${ASSISTANT_API_BASE}/run`, {
         method: 'POST',
@@ -710,7 +761,10 @@ const Utils = (() => {
         appendBubble('bot', reply);
       } catch (err) {
         $typing.remove();
-        appendBubble('bot', 'Sorry, I could not reach the assistant right now. Please try again in a moment.');
+        const errText = isTenant && err && (err.status === 404 || err.status === 429)
+          ? err.message
+          : 'Sorry, I could not reach the assistant right now. Please try again in a moment.';
+        appendBubble('bot', errText);
       } finally {
         isBusy = false;
         $send.prop('disabled', false);
@@ -1259,7 +1313,7 @@ const Utils = (() => {
     showToast, escapeHtml, setCurrency, getCurrencySymbol,
     formatCurrency, formatCurrencyNum, getCurrentMonth,
     formatMonth, formatMonthFull, formatDate, getPrevMonth,
-    requireAuth, initSidebar, logout, confirm,
+    requireAuth, initSidebar, initAssistantDrawer, logout, confirm,
     cacheSet, cacheGet, cacheClear,
     getStatusLabel, getStatusClass,
     pdfNum, pdfSym, pdfBrandRow,

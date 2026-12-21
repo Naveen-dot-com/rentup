@@ -2225,3 +2225,21 @@ body.assistant-mobile-open {
     background: var(--bg-surface) !important;
   }
 }
+
+
+/* ── Tenant Self-Service Portal Shell ── */
+.tenant-shell {
+  position: relative;
+  z-index: 1;
+  max-width: 68rem;
+  margin: 0 auto;
+  padding: 1.25rem 1.5rem 5.5rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+@media (max-width: 768px) {
+  .tenant-shell {
+    padding: 4.5rem 1rem calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}

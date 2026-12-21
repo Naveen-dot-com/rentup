@@ -71,6 +71,50 @@ $(function () {
     });
   });
 
+  function buildTenantUrl(shareToken) {
+    if (!shareToken) return '';
+    return `${new URL('tenant.html', window.location.href).href}?t=${encodeURIComponent(shareToken)}`;
+  }
+
+  async function copyToClipboard(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  function syncShareSection(room) {
+    const section = $('#room-share-section');
+    if (!section.length) return;
+    if (!room) {
+      section.hide();
+      return;
+    }
+    section.show();
+    const hasToken = Boolean(room.share_token);
+    const enabled = hasToken ? Number(room.share_enabled ?? 1) === 1 : false;
+    $('#room-share-url').val(hasToken ? buildTenantUrl(room.share_token) : '');
+    $('#room-share-enabled').prop('checked', enabled).prop('disabled', !hasToken);
+    $('#btn-copy-room-share').prop('disabled', !hasToken);
+    $('#btn-regen-room-share').prop('disabled', false);
+    $('#room-share-note').text(hasToken ? '' : t('room_share_unavailable')).toggle(!hasToken);
+  }
+
   function render(rooms) {
     const grid = $('#rooms-grid');
     if (!rooms.length) {
@@ -86,6 +130,7 @@ $(function () {
             <div class="card-subtitle">${Utils.escapeHtml(r.property_name)}</div>
           </div>
           <div class="card-actions">
+            <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="share" data-id="${Number(r.id)}" title="${Utils.escapeHtml(t('room_share_link'))}" aria-label="${Utils.escapeHtml(t('room_share_link'))}"><i data-lucide="share-2"></i></button>
             <button type="button" class="btn btn-icon btn-secondary btn-sm" data-action="edit" data-id="${Number(r.id)}" title="${Utils.escapeHtml(t('edit'))}"><i data-lucide="pencil"></i></button>
             <button type="button" class="btn btn-icon btn-danger btn-sm" data-action="delete" data-id="${Number(r.id)}" title="${Utils.escapeHtml(t('delete'))}"><i data-lucide="trash-2"></i></button>
           </div>
@@ -97,6 +142,7 @@ $(function () {
           </div>
           <div class="card-meta">
             <span class="badge badge-accent">${Utils.escapeHtml(Utils.formatCurrency(r.default_rent))} ${Utils.escapeHtml(t('room_per_month'))}</span>
+            ${r.share_token && Number(r.share_enabled ?? 1) === 0 ? `<span class="badge badge-warning">${Utils.escapeHtml(t('room_share_disabled_badge'))}</span>` : ''}
           </div>
         </div>
       </div>
@@ -111,7 +157,18 @@ $(function () {
     if (!r) return;
     if (action === 'edit') window.editRoom(r);
     else if (action === 'delete') window.deleteRoom(r.id, r.name);
+    else if (action === 'share') window.copyTenantLink(r);
   });
+
+  window.copyTenantLink = async function (r) {
+    if (!r || !r.share_token) {
+      Utils.showToast(t('room_share_unavailable'), 'info');
+      return;
+    }
+    const url = buildTenantUrl(r.share_token);
+    const copied = await copyToClipboard(url);
+    Utils.showToast(copied ? t('room_share_copied') : t('room_share_copy_failed'), copied ? 'success' : 'error');
+  };
 
   $('#filter-property').on('change', loadRooms);
 
@@ -120,6 +177,7 @@ $(function () {
     $('#room-id').val('');
     $('#room-modal-title').text(t('room_add_title'));
     $('#room-form')[0].reset();
+    syncShareSection(null);
     $('#room-modal').addClass('active');
   });
 
@@ -130,8 +188,65 @@ $(function () {
     $('#room-tenant').val(r.tenant_name || '');
     $('#room-rent').val(r.default_rent);
     $('#room-property').val(r.property_id);
+    syncShareSection(r);
     $('#room-modal').addClass('active');
   };
+
+  $('#btn-copy-room-share').on('click', async function () {
+    const url = $('#room-share-url').val();
+    if (!url) return;
+    const copied = await copyToClipboard(url);
+    Utils.showToast(copied ? t('room_share_copied') : t('room_share_copy_failed'), copied ? 'success' : 'error');
+  });
+
+  $('#room-share-enabled').on('change', async function () {
+    const id = Number($('#room-id').val());
+    if (!id) return;
+    const nextEnabled = this.checked ? 1 : 0;
+    const toggleEl = this;
+    $(toggleEl).prop('disabled', true);
+    try {
+      const res = await API.manageRoomShare(id, { share_enabled: nextEnabled });
+      const updated = (res && res.data) || res || {};
+      const room = currentRooms.find(x => Number(x.id) === id);
+      if (room) {
+        room.share_enabled = updated.share_enabled !== undefined ? Number(updated.share_enabled) : nextEnabled;
+        if (updated.share_token) room.share_token = updated.share_token;
+        syncShareSection(room);
+      }
+      Utils.cacheClear('rooms');
+      render(currentRooms);
+      Utils.showToast(nextEnabled ? t('room_share_enabled_toast') : t('room_share_disabled_toast'), 'success');
+    } catch (e) {
+      toggleEl.checked = !nextEnabled;
+      Utils.showToast(e.message, 'error');
+    } finally {
+      $(toggleEl).prop('disabled', false);
+    }
+  });
+
+  $('#btn-regen-room-share').on('click', async function () {
+    const id = Number($('#room-id').val());
+    const room = currentRooms.find(x => Number(x.id) === id);
+    if (!id || !room) return;
+    if (!Utils.confirm(t('room_share_regen_confirm', { name: room.name }))) return;
+    const btn = $(this);
+    btn.prop('disabled', true);
+    try {
+      const res = await API.manageRoomShare(id, { action: 'regenerate' });
+      const updated = (res && res.data) || res || {};
+      if (updated.share_token) room.share_token = updated.share_token;
+      if (updated.share_enabled !== undefined) room.share_enabled = Number(updated.share_enabled);
+      syncShareSection(room);
+      Utils.cacheClear('rooms');
+      render(currentRooms);
+      Utils.showToast(t('room_share_regenerated'), 'success');
+    } catch (e) {
+      Utils.showToast(e.message, 'error');
+    } finally {
+      btn.prop('disabled', false);
+    }
+  });
 
   window.deleteRoom = async function (id, name) {
     if (!Utils.confirm(t('room_delete_confirm', { name }))) return;

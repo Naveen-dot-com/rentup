@@ -60,6 +60,7 @@ const API = (() => {
     createRoom: (body) => request('POST', '/api/rooms', body),
     updateRoom: (id, body) => request('PUT', '/api/rooms/' + id, body),
     deleteRoom: (id) => request('DELETE', '/api/rooms/' + id),
+    manageRoomShare: (id, body) => request('POST', '/api/rooms/' + id + '/share', body),
 
     // Bills
     getBills: (month, propertyId) => {

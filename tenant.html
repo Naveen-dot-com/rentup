@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://code.jquery.com https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://rentup-api.n-k-dubey1997.workers.dev https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; frame-src 'self' about:; object-src 'none'; base-uri 'self'; form-action 'self';">
+  <title>RentUp — Tenant Portal</title>
+  <meta name="description" content="View your monthly rent bills and download receipts.">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#f5f5f7">
+  <meta name="application-name" content="RentUp">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="RentUp">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="msapplication-TileColor" content="#ffffff">
+  <meta name="msapplication-TileImage" content="icon-192.png">
+  <link rel="icon" href="favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="favicon-16x16.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="apple-touch-icon-120.png">
+  <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('rentup_theme')||'light');</script>
+  <link rel="stylesheet" href="css/style.css?v=39">
+</head>
+<body>
+  <div class="bg-mesh"></div>
+  <main class="tenant-shell">
+    <div class="top-bar">
+      <button type="button" class="top-bar-btn" id="btn-toggle-theme" title="Toggle theme" aria-label="Toggle theme"><i data-lucide="moon"></i></button>
+      <button type="button" class="top-bar-btn" id="btn-toggle-lang" title="Language" aria-label="Switch language">हि</button>
+    </div>
+
+    <div id="tenant-loading" class="glass-static" style="padding:48px 24px;text-align:center">
+      <div class="spinner" aria-hidden="true"></div>
+      <p style="color:var(--text-secondary);font-size:0.9rem" data-i18n="tenant_loading">Loading your room details...</p>
+    </div>
+
+    <div id="tenant-error" class="empty-state glass-static" style="display:none;max-width:34rem;margin:3rem auto">
+      <div class="e-icon"><i data-lucide="link-2-off" id="tenant-error-icon"></i></div>
+      <h3 id="tenant-error-title" data-i18n="tenant_invalid_title">Link Invalid or Disabled</h3>
+      <p id="tenant-error-desc" data-i18n="tenant_invalid_desc">This tenant portal link is missing, invalid, or has been turned off by the landlord. Please ask your landlord for a fresh link.</p>
+      <button type="button" class="btn btn-primary btn-sm" id="btn-tenant-retry" style="display:none">
+        <i data-lucide="refresh-cw"></i> <span data-i18n="tenant_retry">Try Again</span>
+      </button>
+    </div>
+
+    <div id="tenant-content" style="display:none">
+      <div class="page-header">
+        <div>
+          <h1 id="tenant-heading">Tenant Portal</h1>
+          <p class="subtitle" id="tenant-subtitle"></p>
+        </div>
+        <div id="tenant-property-meta" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card glass slide-up">
+          <div class="stat-icon red"><i data-lucide="alert-circle"></i></div>
+          <div class="stat-value" id="t-stat-due">--</div>
+          <div class="stat-label" data-i18n="tenant_stat_due">Pending Due</div>
+        </div>
+        <div class="stat-card glass slide-up">
+          <div class="stat-icon yellow"><i data-lucide="receipt"></i></div>
+          <div class="stat-value" id="t-stat-unpaid">--</div>
+          <div class="stat-label" data-i18n="tenant_stat_unpaid">Unpaid Bills</div>
+        </div>
+        <div class="stat-card glass slide-up">
+          <div class="stat-icon green"><i data-lucide="check-circle-2"></i></div>
+          <div class="stat-value" id="t-stat-paid">--</div>
+          <div class="stat-label" data-i18n="tenant_stat_paid">Total Paid</div>
+        </div>
+        <div class="stat-card glass slide-up">
+          <div class="stat-icon purple"><i data-lucide="home"></i></div>
+          <div class="stat-value" id="t-stat-rent">--</div>
+          <div class="stat-label" data-i18n="tenant_stat_rent">Monthly Rent</div>
+        </div>
+      </div>
+
+      <div class="section-divider">
+        <h2><i data-lucide="receipt"></i> <span data-i18n="tenant_bills_title">Monthly Bills</span></h2>
+      </div>
+
+      <div class="glass-static" style="padding:16px">
+        <div class="table-container">
+          <table id="tenant-bills-table">
+            <thead>
+              <tr>
+                <th scope="col" data-i18n="th_month">Month</th>
+                <th scope="col" data-i18n="th_rent">Rent</th>
+                <th scope="col" data-i18n="pdf_electricity">Electricity</th>
+                <th scope="col" data-i18n="pdf_gas">Gas</th>
+                <th scope="col" data-i18n="th_total">Total</th>
+                <th scope="col" data-i18n="th_status">Status</th>
+                <th scope="col" data-i18n="tenant_th_notes">Notes</th>
+                <th scope="col" data-i18n="tenant_th_receipt">Receipt</th>
+              </tr>
+            </thead>
+            <tbody id="tenant-bills-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js" integrity="sha384-l3w3Rss/MaguVRiDBTW1Ez3kZSvUiG2kW4W4IUvQh0nvEFxQbeODaNYE9rsvpft2" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" integrity="sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
+  <script src="js/i18n.js?v=39"></script>
+  <script src="js/utils.js?v=39"></script>
+  <script src="js/fluid.js?v=36"></script>
+  <script src="js/tenant.js?v=39"></script>
+</body>
+</html>

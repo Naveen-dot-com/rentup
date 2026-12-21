@@ -26,7 +26,7 @@
   <link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152.png">
   <link rel="apple-touch-icon" sizes="120x120" href="apple-touch-icon-120.png">
   <script>document.documentElement.setAttribute('data-theme',localStorage.getItem('rentup_theme')||'light');</script>
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=39">
 </head>
 <body>
   <div class="bg-mesh"></div>
@@ -105,6 +105,24 @@
               <label for="room-rent" data-i18n="room_rent">Default Monthly Rent</label>
               <input type="number" id="room-rent" class="form-control" min="0" step="100">
             </div>
+            <div class="form-group" id="room-share-section" style="display:none;margin-top:16px;padding-top:14px;border-top:1px solid var(--divider)">
+              <label for="room-share-url" data-i18n="room_share_section">Tenant Portal Link</label>
+              <div style="display:flex;gap:8px;align-items:center">
+                <input type="text" id="room-share-url" class="form-control" readonly aria-label="Tenant portal share URL" style="font-size:0.84rem">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-copy-room-share" style="flex-shrink:0"><i data-lucide="copy"></i> <span data-i18n="room_share_copy">Copy</span></button>
+              </div>
+              <div id="room-share-note" style="display:none;font-size:0.8rem;color:var(--warning);margin-top:6px"></div>
+              <div class="setting-row" style="padding:10px 0 4px;border-bottom:none">
+                <div class="setting-label">
+                  <div class="title" data-i18n="room_share_enable">Enable Tenant Link</div>
+                  <div class="desc" data-i18n="room_share_enable_desc">Allow tenant to view this room's bills without signing in</div>
+                </div>
+                <input type="checkbox" id="room-share-enabled" switch aria-label="Enable tenant link access" style="width:20px;height:20px;cursor:pointer;flex-shrink:0">
+              </div>
+              <div style="margin-top:8px">
+                <button type="button" class="btn btn-secondary btn-sm" id="btn-regen-room-share"><i data-lucide="refresh-cw"></i> <span data-i18n="room_share_regenerate">Regenerate Link</span></button>
+              </div>
+            </div>
             <div class="modal-footer">
               <button type="button" class="btn btn-secondary" onclick="$('#room-modal').removeClass('active')" data-i18n="cancel">Cancel</button>
               <button type="submit" class="btn btn-primary" data-i18n="save">Save</button>
@@ -117,10 +135,10 @@
 
   <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha384-1H217gwSVyLSIfaLxHbE7dRb3v4mYCKbpQvzx0cegeju1MVsGrX5xXxAvs/HgeFs" crossorigin="anonymous"></script>
   <script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js" integrity="sha384-l3w3Rss/MaguVRiDBTW1Ez3kZSvUiG2kW4W4IUvQh0nvEFxQbeODaNYE9rsvpft2" crossorigin="anonymous"></script>
-  <script src="js/i18n.js?v=36"></script>
-  <script src="js/api.js?v=36"></script>
-  <script src="js/utils.js?v=37"></script>
+  <script src="js/i18n.js?v=39"></script>
+  <script src="js/api.js?v=39"></script>
+  <script src="js/utils.js?v=39"></script>
   <script src="js/fluid.js?v=36"></script>
-  <script src="js/rooms.js?v=36"></script>
+  <script src="js/rooms.js?v=39"></script>
 </body>
 </html>
