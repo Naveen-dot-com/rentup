@@ -82,12 +82,12 @@ $(function () {
         const units = Number(b.electricity_units || 0);
         const hasReading = prevRead > 0 || currRead > 0;
         const elecMeta = hasReading
-          ? `<div style="font-size:0.75rem;color:var(--text-muted)">${esc(prevRead)} → ${esc(currRead)} (${esc(units)} u)</div>`
-          : `<div style="font-size:0.75rem;color:var(--text-muted)">${esc(units)} u</div>`;
+          ? `<div class="tenant-cell-sub">${esc(prevRead)} → ${esc(currRead)} (${esc(units)} u)</div>`
+          : `<div class="tenant-cell-sub">${esc(units)} u</div>`;
 
         const gasUnits = Number(b.gas_units || 0);
         const gasMeta = gasUnits > 0
-          ? `<div style="font-size:0.75rem;color:var(--text-muted)">${esc(gasUnits)} u</div>`
+          ? `<div class="tenant-cell-sub">${esc(gasUnits)} u</div>`
           : '';
 
         const statusVal = Number(b.is_paid || 0);
@@ -97,16 +97,20 @@ $(function () {
           <td data-label="${esc(t('th_month'))}" style="font-weight:600">${esc(monthLabel)}</td>
           <td data-label="${esc(t('th_rent'))}" class="amt-cell">${esc(Utils.formatCurrency(b.rent_amount))}</td>
           <td data-label="${esc(t('pdf_electricity'))}">
-            <div class="amt-cell">${esc(Utils.formatCurrency(b.electricity_amount))}</div>
-            ${elecMeta}
+            <div class="tenant-cell-stack">
+              <div class="amt-cell">${esc(Utils.formatCurrency(b.electricity_amount))}</div>
+              ${elecMeta}
+            </div>
           </td>
           <td data-label="${esc(t('pdf_gas'))}">
-            <div class="amt-cell">${esc(Utils.formatCurrency(b.gas_amount))}</div>
-            ${gasMeta}
+            <div class="tenant-cell-stack">
+              <div class="amt-cell">${esc(Utils.formatCurrency(b.gas_amount))}</div>
+              ${gasMeta}
+            </div>
           </td>
           <td data-label="${esc(t('th_total'))}" class="amt-cell total-value">${esc(Utils.formatCurrency(b.total_amount))}</td>
           <td data-label="${esc(t('th_status'))}"><span class="badge ${Utils.getStatusClass(statusVal)}">${esc(Utils.getStatusLabel(statusVal))}</span></td>
-          <td data-label="${esc(t('tenant_th_notes'))}" style="max-width:14rem">${esc(b.notes || '-')}</td>
+          <td data-label="${esc(t('tenant_th_notes'))}" class="tenant-notes-cell"><span class="tenant-notes-text">${esc(b.notes || '-')}</span></td>
           <td data-label="${esc(t('tenant_th_receipt'))}" style="white-space:nowrap">
             <button type="button" class="btn btn-secondary btn-sm" data-action="receipt" data-idx="${idx}" aria-label="${esc(t('tenant_download_receipt'))}">
               <i data-lucide="file-text"></i> <span>PDF</span>
