@@ -221,11 +221,11 @@ const Utils = (() => {
               </div>
               <div class="form-group">
                 <label for="profile-new-password" data-i18n="profile_new_password">${escapeHtml(t('profile_new_password'))}</label>
-                <input type="password" id="profile-new-password" class="form-control" minlength="6" autocomplete="new-password" required>
+                <input type="password" id="profile-new-password" class="form-control" minlength="8" autocomplete="new-password" required>
               </div>
               <div class="form-group">
                 <label for="profile-confirm-password" data-i18n="profile_confirm_password">${escapeHtml(t('profile_confirm_password'))}</label>
-                <input type="password" id="profile-confirm-password" class="form-control" minlength="6" autocomplete="new-password" required>
+                <input type="password" id="profile-confirm-password" class="form-control" minlength="8" autocomplete="new-password" required>
               </div>
               <div class="profile-sync-note" id="profile-backend-note" style="display:none"></div>
               <div class="modal-footer">
@@ -335,7 +335,7 @@ const Utils = (() => {
       const noteEl = $('#profile-backend-note');
       noteEl.hide().text('');
 
-      if (newPassword.length < 6) {
+      if (newPassword.length < 8) {
         showToast(t('profile_password_min'), 'error');
         return;
       }
@@ -366,8 +366,6 @@ const Utils = (() => {
   }
 
   // ── RentUp AI Assistant Drawer (Liquid Glass Launcher + Static Mobile Full-Screen) ──
-  const ASSISTANT_API_BASE = 'https://my-agent-service-544462328880.us-central1.run.app';
-  const ASSISTANT_APP_NAME = 'my_agent';
   const ASSISTANT_STORE_KEY = 'assistant_chat_state';
 
   function initAssistantDrawer(options = {}) {
@@ -387,11 +385,6 @@ const Utils = (() => {
 
     const isMobileView = () => window.innerWidth <= 768;
     const getUserName = () => isTenant ? tenantUserName : ((API.getUser() || {}).name || '').trim();
-    const getAgentUserId = () => {
-      const u = API.getUser() || {};
-      const raw = String(u.id || u.email || u.name || 'user');
-      return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'user';
-    };
     const buildGreeting = () => {
       const name = getUserName();
       if (isTenant) {
@@ -571,59 +564,16 @@ const Utils = (() => {
     document.getElementById('assistant-form')?.addEventListener('touchmove', preventBgDrag, { passive: false });
 
     const ensureSession = (forceNew = false) => {
-      if (isTenant) {
-        if (forceNew) {
-          state.sessionId = makeSessionId();
-          state.sessionReady = false;
-        }
-        return Promise.resolve();
-      }
       if (forceNew) {
         state.sessionId = makeSessionId();
         state.sessionReady = false;
         warmupPromise = null;
+        saveState(state);
       }
-      if (state.sessionReady) return Promise.resolve();
-      if (warmupPromise) return warmupPromise;
-
-      const uid = encodeURIComponent(getAgentUserId());
-      const sid = encodeURIComponent(state.sessionId);
-      warmupPromise = fetch(`${ASSISTANT_API_BASE}/apps/${ASSISTANT_APP_NAME}/users/${uid}/sessions/${sid}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: '{}',
-      })
-        .then((res) => {
-          if (res.ok || res.status === 400 || res.status === 409) {
-            state.sessionReady = true;
-            saveState(state);
-            return;
-          }
-          throw new Error(`Session init failed (${res.status})`);
-        })
-        .catch((err) => {
-          warmupPromise = null;
-          throw err;
-        });
-
-      return warmupPromise;
+      return Promise.resolve();
     };
 
-    const extractReply = (events) => {
-      if (!Array.isArray(events)) return '';
-      for (let i = events.length - 1; i >= 0; i--) {
-        const parts = events[i]?.content?.parts;
-        if (!Array.isArray(parts)) continue;
-        const texts = parts
-          .filter((p) => typeof p.text === 'string' && !p.thought)
-          .map((p) => p.text.trim())
-          .filter(Boolean);
-        if (texts.length) return texts.join('\n\n');
-      }
-      return '';
-    };
-
-    const callAgent = async (text, retried = false) => {
+    const callAgent = async (text) => {
       if (isTenant) {
         const res = await fetch(`${tenantApiBase}/api/tenant/${encodeURIComponent(tenantToken)}/chat`, {
           method: 'POST',
@@ -651,25 +601,19 @@ const Utils = (() => {
           ? data.reply.trim()
           : "I couldn't get a reply right now. Please try again.";
       }
-      await ensureSession(false);
-      const res = await fetch(`${ASSISTANT_API_BASE}/run`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          appName: ASSISTANT_APP_NAME,
-          userId: getAgentUserId(),
-          sessionId: state.sessionId,
-          newMessage: { role: 'user', parts: [{ text }] },
-        }),
-      });
 
-      if (!res.ok && !retried && (res.status === 404 || res.status === 500)) {
-        await ensureSession(true);
-        return callAgent(text, true);
+      const data = await API.chatAssistant({
+        message: text,
+        sessionId: state.sessionId,
+      });
+      if (data && typeof data.sessionId === 'string' && data.sessionId) {
+        state.sessionId = data.sessionId;
+        state.sessionReady = true;
+        saveState(state);
       }
-      if (!res.ok) throw new Error(`Assistant unavailable (${res.status})`);
-      const events = await res.json();
-      return extractReply(events) || "I couldn't get a reply right now. Please try again.";
+      return (data && typeof data.reply === 'string' && data.reply.trim())
+        ? data.reply.trim()
+        : "I couldn't get a reply right now. Please try again.";
     };
 
     const setOpen = (open) => {
@@ -761,7 +705,7 @@ const Utils = (() => {
         appendBubble('bot', reply);
       } catch (err) {
         $typing.remove();
-        const errText = isTenant && err && (err.status === 404 || err.status === 429)
+        const errText = err && ((isTenant && err.status === 404) || err.status === 429)
           ? err.message
           : 'Sorry, I could not reach the assistant right now. Please try again in a moment.';
         appendBubble('bot', errText);

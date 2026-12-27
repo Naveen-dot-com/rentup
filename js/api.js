@@ -86,6 +86,9 @@ const API = (() => {
     updateProfile: (body) => request('PUT', '/api/profile', body),
     changePassword: (body) => request('PUT', '/api/profile/password', body),
 
+    // AI Assistant (Landlord JWT Authenticated)
+    chatAssistant: (body) => request('POST', '/api/assistant/chat', body),
+
     // Export
     exportData: () => request('GET', '/api/export'),
   };

@@ -39,6 +39,9 @@ $(function () {
 
   $('#register-form').on('submit', async function (e) {
     e.preventDefault();
+    if ($('#register-password').val().length < 8) {
+      Utils.showToast(t('profile_password_min'), 'error'); return;
+    }
     if ($('#register-password').val() !== $('#register-confirm').val()) {
       Utils.showToast(t('auth_passwords_mismatch'), 'error'); return;
     }
