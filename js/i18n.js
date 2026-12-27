@@ -190,7 +190,7 @@ const I18N = {
     profile_password_save: 'Update Password',
     profile_password_updating: 'Updating...',
     profile_password_updated: 'Password updated successfully',
-    profile_password_min: 'New password must be at least 6 characters',
+    profile_password_min: 'New password must be at least 8 characters',
     profile_password_backend_required: 'Cloudflare Worker needs a PUT /api/profile/password route to update your password on the server.',
 
     // Dashboard charts
@@ -436,7 +436,7 @@ const I18N = {
     profile_password_save: 'पासवर्ड अपडेट करें',
     profile_password_updating: 'अपडेट हो रहा है...',
     profile_password_updated: 'पासवर्ड सफलतापूर्वक बदल गया',
-    profile_password_min: 'नया पासवर्ड कम से कम 6 अक्षरों का होना चाहिए',
+    profile_password_min: 'नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए',
     profile_password_backend_required: 'सर्वर पर पासवर्ड अपडेट करने के लिए Cloudflare Worker में PUT /api/profile/password रूट आवश्यक है।',
 
     // Dashboard charts
