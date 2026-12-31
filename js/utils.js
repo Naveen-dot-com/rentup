@@ -435,8 +435,12 @@ const Utils = (() => {
           </div>
         </div>
         <div class="assistant-messages" id="assistant-messages" aria-live="polite"></div>
+        <div class="assistant-voice-bar" id="assistant-voice-bar" hidden></div>
         <form class="assistant-form" id="assistant-form" autocomplete="off">
           <input type="text" class="form-control" id="assistant-input" placeholder="${escapeHtml(isTenant ? t('tenant_assistant_placeholder') : 'Ask about rent, unpaid bills, rooms...')}" enterkeyhint="send" required>
+          <button type="button" class="btn btn-secondary btn-icon assistant-mic-btn" id="assistant-mic" aria-label="${escapeHtml(t('voice_mic_start'))}" aria-pressed="false" title="${escapeHtml(t('voice_mic_start'))}">
+            <i data-lucide="mic"></i>
+          </button>
           <button type="submit" class="btn btn-primary btn-icon" id="assistant-send" aria-label="Send message">
             <i data-lucide="send"></i>
           </button>
@@ -460,7 +464,39 @@ const Utils = (() => {
     const $input = $('#assistant-input');
     const $send = $('#assistant-send');
     const $status = $('#assistant-status');
+    const micBtn = document.getElementById('assistant-mic');
+    const voiceBar = document.getElementById('assistant-voice-bar');
     const drawerEl = $drawer[0];
+
+    let voiceCtrl = null;
+    const ensureVoiceCtrl = () => {
+      if (voiceCtrl) return voiceCtrl;
+      if (window.RentUpVoice && micBtn && voiceBar) {
+        voiceCtrl = window.RentUpVoice.createController({
+          inputEl: $input[0],
+          micBtn,
+          voiceBar,
+          statusEl: $status[0],
+          onToast: (msg, type) => showToast(msg, type),
+          onSubmitRequested: () => {
+            if ($input.val().trim()) $('#assistant-form').trigger('submit');
+          },
+        });
+      }
+      return voiceCtrl;
+    };
+    if (micBtn && voiceBar) {
+      ensureVoiceCtrl();
+      micBtn.addEventListener('click', () => {
+        if (isBusy) return;
+        const ctrl = ensureVoiceCtrl();
+        if (!ctrl) {
+          showToast(t('voice_error_generic'), 'error');
+          return;
+        }
+        ctrl.toggle();
+      });
+    }
 
     const scrollToBottom = () => {
       const el = $messages[0];
@@ -630,6 +666,7 @@ const Utils = (() => {
         if (window.AppleFluid?.closeMobileDrawer) AppleFluid.closeMobileDrawer();
         lockMobilePage();
       } else if (!open) {
+        if (voiceCtrl && voiceCtrl.isActive()) voiceCtrl.cancel();
         $input.trigger('blur');
         unlockMobilePage();
       }
@@ -668,6 +705,7 @@ const Utils = (() => {
     $('#assistant-close').on('click', () => setOpen(false));
     $('#assistant-reset').on('click', () => {
       if (isBusy) return;
+      if (voiceCtrl && voiceCtrl.isActive()) voiceCtrl.cancel();
       state = { sessionId: makeSessionId(), sessionReady: false, messages: [{ role: 'bot', text: buildGreeting() }] };
       warmupPromise = null;
       saveState(state);
@@ -681,6 +719,13 @@ const Utils = (() => {
 
     $('#assistant-form').on('submit', async (e) => {
       e.preventDefault();
+      if (voiceCtrl && voiceCtrl.isRecording()) {
+        voiceCtrl.stop(true);
+        return;
+      }
+      if (voiceCtrl && voiceCtrl.isActive()) {
+        voiceCtrl.cancel();
+      }
       const text = $input.val().trim();
       if (!text || isBusy) return;
 

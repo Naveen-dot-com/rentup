@@ -542,11 +542,9 @@ export async function handleAdminAssistantChat(
         method: 'POST',
         headers,
         body: JSON.stringify({
-          state: {
-            rentup_user_id: user.userId,
-            proxy_nonce: proxyNonce,
-            proxy_sig: proxySig,
-          },
+          rentup_user_id: user.userId,
+          proxy_nonce: proxyNonce,
+          proxy_sig: proxySig,
         }),
       }
     );
@@ -617,7 +615,7 @@ async function callScopedAdkTenantAgent(env, token, message, sessionId, retried 
       {
         method: 'POST',
         headers: authHeaders,
-        body: JSON.stringify({ state: { share_token: token } }),
+        body: JSON.stringify({ share_token: token }),
       }
     );
     if (!res.ok && res.status !== 409) {
