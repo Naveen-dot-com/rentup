@@ -468,6 +468,11 @@ const Utils = (() => {
     const voiceBar = document.getElementById('assistant-voice-bar');
     const drawerEl = $drawer[0];
 
+    const scrollToBottom = () => {
+      const el = $messages[0];
+      if (el) el.scrollTop = el.scrollHeight;
+    };
+
     let voiceCtrl = null;
     const ensureVoiceCtrl = () => {
       if (voiceCtrl) return voiceCtrl;
@@ -519,11 +524,6 @@ const Utils = (() => {
         ctrl.toggle();
       });
     }
-
-    const scrollToBottom = () => {
-      const el = $messages[0];
-      if (el) el.scrollTop = el.scrollHeight;
-    };
 
     const appendBubble = (role, text) => {
       const cls = role === 'user' ? 'assistant-msg assistant-msg-user' : 'assistant-msg assistant-msg-bot';
