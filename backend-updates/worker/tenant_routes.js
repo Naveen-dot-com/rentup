@@ -863,11 +863,11 @@ async function runWhisperTranscribe(request, env, corsHeaders) {
 export async function handleAdminTranscribe(request, env, user, corsHeaders, options = {}) {
   const checkRateLimit = options.checkRateLimit;
   if (typeof checkRateLimit === 'function') {
-    const minOk = await checkRateLimit(`asr:u:${user.userId}`, 30, 60, { failClosed: true });
+    const minOk = await checkRateLimit(`asr:u:${user.userId}`, 90, 60, { failClosed: true });
     if (!minOk) {
       return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
     }
-    const dayOk = await checkRateLimit(`asr:ud:${user.userId}`, 250, 86400, { failClosed: true });
+    const dayOk = await checkRateLimit(`asr:ud:${user.userId}`, 1000, 86400, { failClosed: true });
     if (!dayOk) {
       return jsonResponse({ error: 'Daily voice transcription limit reached.' }, 429, corsHeaders);
     }
@@ -882,12 +882,12 @@ export async function handleTenantTranscribe(request, env, token, corsHeaders, o
   const checkRateLimit = options.checkRateLimit;
   if (typeof checkRateLimit === 'function') {
     const ip = options.clientIp || request.headers.get('CF-Connecting-IP') || 'unknown';
-    const ipOk = await checkRateLimit(`asr:tip:${ip}`, 20, 60, { failClosed: true });
+    const ipOk = await checkRateLimit(`asr:tip:${ip}`, 45, 60, { failClosed: true });
     if (!ipOk) {
       return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
     }
     const tokenHash = await sha256Prefix(token, 20);
-    const tokOk = await checkRateLimit(`asr:t:${tokenHash}`, 15, 60, { failClosed: true });
+    const tokOk = await checkRateLimit(`asr:t:${tokenHash}`, 40, 60, { failClosed: true });
     if (!tokOk) {
       return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
     }

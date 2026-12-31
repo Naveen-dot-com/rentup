@@ -1,18 +1,19 @@
 // ============================================================
-// RentUp — Cloud Auto-Detect Voice Input (Whisper Large v3 Turbo)
-// Zero client model downloads; auto-detects 99+ languages (EN, HI, Hinglish, etc.)
-// Uses Cloudflare Workers AI via rentup-api (/api/assistant/transcribe or /api/tenant/:token/transcribe)
+// RentUp — Live Streaming Voice Input (Whisper Large v3 Turbo)
+// Zero client downloads; auto-detects 99+ languages (EN, HI, Hinglish, etc.)
+// Streams rolling 16 kHz mono WAV snapshots to rentup-api while speaking,
+// displaying live text right inside the chat AND input box before Stop.
 // ============================================================
 (function () {
+  const TARGET_RATE = 16000;
   const MAX_RECORD_MS = 60000;
+  const SEGMENT_ROLL_SAMPLES = 22 * TARGET_RATE; // Keep each request well inside Whisper's 30s window (~700 KB)
+  const MIN_FIRST_SPEECH_SAMPLES = 6400;         // ~0.4s speech energy before first live request
+  const MIN_NEW_SPEECH_SAMPLES = 2400;           // ~0.15s new speech energy before next update
+  const LIVE_INTERVAL_MS = 1100;
+  const RMS_SPEECH = 0.008;
+  const RMS_SOFT = 0.004;
   const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
-  const MIME_CANDIDATES = [
-    'audio/webm;codecs=opus',
-    'audio/webm',
-    'audio/mp4;codecs=mp4a.40.2',
-    'audio/mp4',
-    'audio/ogg;codecs=opus',
-  ];
 
   const translate = (key, fallback) => {
     try {
@@ -28,20 +29,8 @@
     return Boolean(
       navigator.mediaDevices &&
       typeof navigator.mediaDevices.getUserMedia === 'function' &&
-      (typeof MediaRecorder === 'function' || typeof AudioContext === 'function' || typeof webkitAudioContext === 'function')
+      (typeof AudioContext === 'function' || typeof webkitAudioContext === 'function')
     );
-  };
-
-  const pickMimeType = () => {
-    if (typeof MediaRecorder !== 'function' || typeof MediaRecorder.isTypeSupported !== 'function') {
-      return '';
-    }
-    for (const mime of MIME_CANDIDATES) {
-      try {
-        if (MediaRecorder.isTypeSupported(mime)) return mime;
-      } catch {}
-    }
-    return '';
   };
 
   const formatDuration = (sec) => {
@@ -51,43 +40,67 @@
     return `${m}:${rem < 10 ? '0' : ''}${rem}`;
   };
 
-  // Encode Float32 PCM chunks into a 16 kHz mono 16-bit WAV blob (fallback if MediaRecorder unavailable)
-  function encodeWav16k(chunks, inputRate) {
-    const total = chunks.reduce((s, c) => s + c.length, 0);
-    if (!total) return new Blob([], { type: 'audio/wav' });
-    const merged = new Float32Array(total);
-    let offset = 0;
-    for (const c of chunks) { merged.set(c, offset); offset += c.length; }
-
-    const ratio = inputRate / 16000;
-    const outLen = Math.max(1, Math.floor(total / ratio));
-    const pcm = new Int16Array(outLen);
-    for (let i = 0; i < outLen; i++) {
-      const idx = i * ratio;
-      const k = Math.floor(idx);
-      const frac = idx - k;
-      const a = merged[k] || 0;
-      const b = merged[Math.min(k + 1, total - 1)] || a;
-      const sample = Math.max(-1, Math.min(1, a + (b - a) * frac));
-      pcm[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+  // Downsample Float32 input block from device sampleRate (e.g. 48 kHz / 44.1 kHz) to 16 kHz mono
+  function downsampleTo16k(input, inputRate, state) {
+    const ratio = inputRate / TARGET_RATE;
+    const n = input.length;
+    if (!n) return new Float32Array(0);
+    const filtered = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = i > 0 ? input[i - 1] : state.prevRaw;
+      const b = input[i];
+      const c = i + 1 < n ? input[i + 1] : input[i];
+      filtered[i] = ratio >= 2 ? (a + b + c) / 3 : b;
     }
+    const out = [];
+    let t = state.phase;
+    while (t < n - 1) {
+      const k = Math.floor(t);
+      const frac = t - k;
+      const a = k < 0 ? state.prevFiltered : filtered[k];
+      out.push(a + (filtered[k + 1] - a) * frac);
+      t += ratio;
+    }
+    state.phase = t - n;
+    state.prevRaw = input[n - 1];
+    state.prevFiltered = filtered[n - 1];
+    return Float32Array.from(out);
+  }
 
-    const buf = new ArrayBuffer(44 + pcm.length * 2);
+  function computeRms(samples) {
+    if (!samples.length) return 0;
+    let sum = 0;
+    for (let i = 0; i < samples.length; i++) sum += samples[i] * samples[i];
+    return Math.sqrt(sum / samples.length);
+  }
+
+  function encodeWavFromChunks16k(chunks, totalSamples) {
+    if (!totalSamples || !chunks.length) return new Blob([], { type: 'audio/wav' });
+    const buf = new ArrayBuffer(44 + totalSamples * 2);
     const view = new DataView(buf);
     const writeStr = (pos, str) => { for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i)); };
     writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + pcm.length * 2, true);
+    view.setUint32(4, 36 + totalSamples * 2, true);
     writeStr(8, 'WAVEfmt ');
     view.setUint32(16, 16, true);
     view.setUint16(20, 1, true);
     view.setUint16(22, 1, true);
-    view.setUint32(24, 16000, true);
-    view.setUint32(28, 32000, true);
+    view.setUint32(24, TARGET_RATE, true);
+    view.setUint32(28, TARGET_RATE * 2, true);
     view.setUint16(32, 2, true);
     view.setUint16(34, 16, true);
     writeStr(36, 'data');
-    view.setUint32(40, pcm.length * 2, true);
-    new Int16Array(buf, 44).set(pcm);
+    view.setUint32(40, totalSamples * 2, true);
+
+    const pcm = new Int16Array(buf, 44);
+    let offset = 0;
+    for (let c = 0; c < chunks.length; c++) {
+      const arr = chunks[c];
+      for (let i = 0; i < arr.length && offset < totalSamples; i++) {
+        const s = Math.max(-1, Math.min(1, arr[i]));
+        pcm[offset++] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+    }
     return new Blob([buf], { type: 'audio/wav' });
   }
 
@@ -97,25 +110,43 @@
       micBtn,
       voiceBar,
       statusEl,
+      messagesEl,
+      onScrollToBottom,
       onToast,
       onSubmitRequested,
       transcribe,
     } = opts;
 
-    let activeState = 'idle'; // idle | recording | transcribing
+    let activeState = 'idle'; // idle | recording | finalizing
     let micStream = null;
-    let recorder = null;
-    let recChunks = [];
     let audioCtx = null;
-    let scriptNode = null;
     let sourceNode = null;
-    let pcmChunks = [];
-    let recordTimer = null;
-    let maxStopTimer = null;
+    let scriptNode = null;
+    let zeroGainNode = null;
+    let resampleState = { phase: 0, prevRaw: 0, prevFiltered: 0 };
+
+    let segChunks = [];
+    let segSamples = 0;
+    let speechSamples = 0;
+    let softSamples = 0;
+    let lastSentSpeechSamples = 0;
+    let lastAppliedSpeechSamples = 0;
+    let lastSentAt = 0;
+    let liveInFlight = false;
+    let liveAbort = null;
+    let reqSeq = 0;
     let startedAt = 0;
-    let activeAbort = null;
-    let discarded = false;
-    let submitWhenDone = false;
+    let tickTimer = null;
+    let maxStopTimer = null;
+
+    let baseText = '';
+    let committedPrefix = '';
+    let currentSegmentText = '';
+    let lastDetectedLang = null;
+    let liveBubble = null;
+    let liveBubbleText = null;
+    let liveBubbleMeta = null;
+    let liveBubbleDots = null;
 
     const dotEl = document.createElement('span');
     dotEl.className = 'assistant-voice-dot';
@@ -142,24 +173,103 @@
     progressEl.setAttribute('aria-label', translate('voice_processing', 'Transcribing audio'));
 
     voiceBar.replaceChildren(topRow, progressEl);
-
     closeBtn.addEventListener('click', () => cancel());
 
     const toast = (msg, type = 'info') => {
       if (typeof onToast === 'function') onToast(msg, type);
     };
 
+    const scrollChat = () => {
+      if (typeof onScrollToBottom === 'function') onScrollToBottom();
+      else if (messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
+    };
+
+    const ensureLiveBubble = () => {
+      if (!messagesEl || liveBubble) return;
+      const bubble = document.createElement('div');
+      bubble.className = 'assistant-msg assistant-msg-user assistant-msg-live';
+      bubble.setAttribute('aria-live', 'polite');
+
+      const meta = document.createElement('div');
+      meta.className = 'assistant-live-meta';
+
+      const dot = document.createElement('span');
+      dot.className = 'assistant-live-dot';
+      dot.setAttribute('aria-hidden', 'true');
+
+      const metaLabel = document.createElement('span');
+      metaLabel.textContent = translate('voice_listening', 'Listening...');
+      meta.append(dot, metaLabel);
+
+      const content = document.createElement('div');
+      content.className = 'assistant-live-text';
+
+      const dots = document.createElement('span');
+      dots.className = 'assistant-live-bars';
+      dots.setAttribute('aria-hidden', 'true');
+      dots.append(
+        document.createElement('span'),
+        document.createElement('span'),
+        document.createElement('span')
+      );
+      content.appendChild(dots);
+
+      bubble.append(meta, content);
+      messagesEl.appendChild(bubble);
+      liveBubble = bubble;
+      liveBubbleText = content;
+      liveBubbleMeta = metaLabel;
+      liveBubbleDots = dots;
+      scrollChat();
+    };
+
+    const removeLiveBubble = () => {
+      if (liveBubble) {
+        try { liveBubble.remove(); } catch {}
+      }
+      liveBubble = null;
+      liveBubbleText = null;
+      liveBubbleMeta = null;
+      liveBubbleDots = null;
+    };
+
+    const getCombinedSpoken = () => {
+      return [committedPrefix, currentSegmentText].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    };
+
+    const renderTranscript = () => {
+      const spoken = getCombinedSpoken();
+      const fullInput = [baseText, spoken].filter(Boolean).join(' ').trim();
+      inputEl.value = fullInput;
+      inputEl.scrollLeft = inputEl.scrollWidth;
+
+      if (liveBubble && liveBubbleText) {
+        if (spoken) {
+          liveBubbleText.textContent = spoken;
+          if (liveBubbleMeta) {
+            const langTag = lastDetectedLang ? ` · ${lastDetectedLang.toUpperCase()}` : '';
+            liveBubbleMeta.textContent = activeState === 'finalizing'
+              ? translate('voice_processing', 'Transcribing...')
+              : `${translate('voice_live_label', 'Live')}${langTag}`;
+          }
+        } else if (liveBubbleDots && !liveBubbleText.contains(liveBubbleDots)) {
+          liveBubbleText.replaceChildren(liveBubbleDots);
+        }
+        scrollChat();
+      }
+    };
+
     const setStatus = (msg, { hideBar = false, showProgress = false, drawerStatus = '' } = {}) => {
       textEl.textContent = msg;
       voiceBar.classList.toggle('is-recording', activeState === 'recording');
-      voiceBar.classList.toggle('is-loading', activeState === 'transcribing');
+      voiceBar.classList.toggle('is-loading', activeState === 'finalizing');
       voiceBar.hidden = hideBar;
       progressEl.hidden = !showProgress;
       if (statusEl) {
         statusEl.textContent = drawerStatus || (
           activeState === 'recording'
             ? translate('voice_listening', 'Listening...')
-            : activeState === 'transcribing'
+            : activeState === 'finalizing'
               ? translate('voice_processing', 'Transcribing...')
               : 'Ready'
         );
@@ -168,7 +278,7 @@
 
     const updateMicButton = () => {
       const recording = activeState === 'recording';
-      const busy = activeState === 'transcribing';
+      const busy = activeState === 'finalizing';
       micBtn.classList.toggle('is-recording', recording);
       micBtn.classList.toggle('is-loading', busy);
       micBtn.setAttribute('aria-pressed', String(recording));
@@ -190,11 +300,11 @@
     };
 
     const clearTimers = () => {
-      if (recordTimer) { clearInterval(recordTimer); recordTimer = null; }
+      if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
       if (maxStopTimer) { clearTimeout(maxStopTimer); maxStopTimer = null; }
     };
 
-    const stopMedia = () => {
+    const closeAudio = () => {
       clearTimers();
       if (scriptNode) {
         try { scriptNode.onaudioprocess = null; scriptNode.disconnect(); } catch {}
@@ -203,6 +313,10 @@
       if (sourceNode) {
         try { sourceNode.disconnect(); } catch {}
         sourceNode = null;
+      }
+      if (zeroGainNode) {
+        try { zeroGainNode.disconnect(); } catch {}
+        zeroGainNode = null;
       }
       if (audioCtx) {
         const ctx = audioCtx;
@@ -215,68 +329,90 @@
       }
     };
 
-    const resetIdle = () => {
-      recorder = null;
-      recChunks = [];
-      pcmChunks = [];
-      activeAbort = null;
-      submitWhenDone = false;
+    const resetState = () => {
+      reqSeq++;
+      if (liveAbort) {
+        try { liveAbort.abort(); } catch {}
+        liveAbort = null;
+      }
+      liveInFlight = false;
+      closeAudio();
+      removeLiveBubble();
+      segChunks = [];
+      segSamples = 0;
+      speechSamples = 0;
+      softSamples = 0;
+      lastSentSpeechSamples = 0;
+      lastAppliedSpeechSamples = 0;
+      lastSentAt = 0;
+      committedPrefix = '';
+      currentSegmentText = '';
+      lastDetectedLang = null;
       activeState = 'idle';
       updateMicButton();
       setStatus('', { hideBar: true, showProgress: false });
     };
 
-    const processAudioBlob = async (blob, shouldSubmit) => {
-      if (discarded) {
-        resetIdle();
-        return;
-      }
-      if (!blob || blob.size < 256) {
-        resetIdle();
-        toast(translate('voice_empty', "Didn't catch that — please try speaking again."), 'info');
-        return;
-      }
-      if (blob.size > MAX_AUDIO_BYTES) {
-        resetIdle();
-        toast(translate('voice_too_large', 'Recording is too long. Please keep it under 60 seconds.'), 'error');
-        return;
-      }
+    const sendLiveSnapshot = async () => {
+      if (activeState !== 'recording' || liveInFlight || segSamples < MIN_FIRST_SPEECH_SAMPLES) return;
+      const now = Date.now();
+      if (now - lastSentAt < LIVE_INTERVAL_MS) return;
 
-      activeState = 'transcribing';
-      activeAbort = new AbortController();
-      updateMicButton();
-      setStatus(translate('voice_processing', 'Transcribing...'), { showProgress: true });
+      const hasNormalNew = speechSamples >= MIN_FIRST_SPEECH_SAMPLES &&
+        (speechSamples - lastSentSpeechSamples >= MIN_NEW_SPEECH_SAMPLES || lastAppliedSpeechSamples === 0);
+      const hasSoftFallback = speechSamples < MIN_FIRST_SPEECH_SAMPLES &&
+        softSamples >= TARGET_RATE * 1.2 &&
+        now - lastSentAt >= 2000;
+
+      if (!hasNormalNew && !hasSoftFallback) return;
+
+      const blob = encodeWavFromChunks16k(segChunks, segSamples);
+      if (blob.size < 256 || blob.size > MAX_AUDIO_BYTES) return;
+
+      const mySeq = ++reqSeq;
+      const snapSpeechSamples = speechSamples;
+      const rollingAfterThis = segSamples >= SEGMENT_ROLL_SAMPLES;
+      liveInFlight = true;
+      lastSentAt = now;
+      lastSentSpeechSamples = snapSpeechSamples;
+      const controller = new AbortController();
+      liveAbort = controller;
 
       try {
-        if (typeof transcribe !== 'function') {
-          throw new Error('Transcription service is unavailable.');
-        }
-        const res = await transcribe(blob, activeAbort.signal);
-        if (discarded) {
-          resetIdle();
-          return;
-        }
+        const res = await transcribe(blob, controller.signal);
+        if (mySeq !== reqSeq || activeState !== 'recording') return;
         const text = res && typeof res.text === 'string' ? res.text.trim() : '';
-        if (!text) {
-          resetIdle();
-          toast(translate('voice_empty', "Didn't catch that — please try speaking again."), 'info');
-          return;
+        if (typeof res?.language === 'string' && res.language) {
+          lastDetectedLang = res.language;
         }
-        const existing = inputEl.value.trim();
-        inputEl.value = existing ? `${existing} ${text}` : text;
-        inputEl.scrollLeft = inputEl.scrollWidth;
-        resetIdle();
-        if (shouldSubmit && typeof onSubmitRequested === 'function') {
-          onSubmitRequested();
-        } else if (window.innerWidth > 768) {
-          inputEl.focus();
+        if (text) {
+          currentSegmentText = text;
+          lastAppliedSpeechSamples = snapSpeechSamples;
+          renderTranscript();
+        }
+        // Roll buffer seamlessly past 22s so requests stay tiny & inside Whisper's 30s context
+        if (rollingAfterThis) {
+          if (currentSegmentText) {
+            committedPrefix = [committedPrefix, currentSegmentText].filter(Boolean).join(' ').trim();
+            currentSegmentText = '';
+          }
+          segChunks = [];
+          segSamples = 0;
+          speechSamples = 0;
+          softSamples = 0;
+          lastSentSpeechSamples = 0;
+          lastAppliedSpeechSamples = 0;
         }
       } catch (err) {
-        const aborted = err && err.name === 'AbortError';
-        resetIdle();
-        if (!aborted) {
-          toast((err && err.message) || translate('voice_error_generic', 'Could not transcribe audio right now.'), 'error');
+        if (err && err.name === 'AbortError') return;
+        // Keep recording smoothly on transient partial error; only notify on fatal 404/429
+        if (err && (err.status === 404 || err.status === 429)) {
+          toast(err.message || translate('voice_error_generic', 'Voice limit reached.'), 'error');
+          if (activeState === 'recording') stop(false);
         }
+      } finally {
+        if (liveAbort === controller) liveAbort = null;
+        if (mySeq === reqSeq) liveInFlight = false;
       }
     };
 
@@ -287,8 +423,17 @@
         return;
       }
 
-      discarded = false;
-      submitWhenDone = false;
+      // Create/resume AudioContext inside click gesture for reliable iOS Safari capture
+      let ctx;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        ctx = new AudioCtx();
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        audioCtx = ctx;
+      } catch {
+        toast(translate('voice_error_unsupported', 'AudioContext is not available in this browser.'), 'error');
+        return;
+      }
 
       let stream;
       try {
@@ -300,116 +445,163 @@
           },
         });
       } catch (err) {
+        closeAudio();
         const isPerm = err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError');
-        const msg = isPerm
-          ? translate('voice_error_perm', 'Microphone access was denied. Please allow mic permission in browser settings.')
-          : translate('voice_error_generic', 'Could not access microphone.');
-        toast(msg, 'error');
+        toast(
+          isPerm
+            ? translate('voice_error_perm', 'Microphone access was denied. Please allow mic permission in browser settings.')
+            : translate('voice_error_generic', 'Could not access microphone.'),
+          'error'
+        );
         return;
       }
 
       micStream = stream;
-      startedAt = Date.now();
-      activeState = 'recording';
-      updateMicButton();
-
-      const updateTimerLabel = () => {
-        const elapsed = (Date.now() - startedAt) / 1000;
-        setStatus(`${translate('voice_listening', 'Listening...')} ${formatDuration(elapsed)}`);
-      };
-      updateTimerLabel();
-      recordTimer = setInterval(updateTimerLabel, 500);
-      maxStopTimer = setTimeout(() => {
-        if (activeState === 'recording') stop(false);
-      }, MAX_RECORD_MS);
+      baseText = inputEl.value.trim();
+      committedPrefix = '';
+      currentSegmentText = '';
+      lastDetectedLang = null;
+      segChunks = [];
+      segSamples = 0;
+      speechSamples = 0;
+      softSamples = 0;
+      lastSentSpeechSamples = 0;
+      lastAppliedSpeechSamples = 0;
+      lastSentAt = 0;
+      liveInFlight = false;
+      resampleState = { phase: 0, prevRaw: 0, prevFiltered: 0 };
 
       try {
-        if (typeof MediaRecorder === 'function') {
-          recChunks = [];
-          const mimeType = pickMimeType();
-          const mr = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
-          recorder = mr;
-          mr.addEventListener('dataavailable', (ev) => {
-            if (ev.data && ev.data.size > 0) recChunks.push(ev.data);
-          });
-          mr.addEventListener('stop', () => {
-            const shouldSub = submitWhenDone;
-            const rawType = (mr.mimeType || mimeType || 'audio/webm').split(';')[0].trim() || 'audio/webm';
-            const blob = new Blob(recChunks, { type: rawType });
-            recChunks = [];
-            stopMedia();
-            processAudioBlob(blob, shouldSub);
-          });
-          mr.addEventListener('error', () => {
-            stopMedia();
-            resetIdle();
-            toast(translate('voice_error_generic', 'Microphone recording failed.'), 'error');
-          });
-          mr.start();
-          return;
-        }
-      } catch {
-        recorder = null;
-        recChunks = [];
-      }
-
-      // Fallback: 16 kHz mono WAV recorder via AudioContext
-      try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        audioCtx = ctx;
         const src = ctx.createMediaStreamSource(stream);
-        sourceNode = src;
         const proc = ctx.createScriptProcessor(4096, 1, 1);
+        const gain = ctx.createGain();
+        gain.gain.value = 0; // Mute monitor feedback while keeping ScriptProcessor active in Safari/Chrome
+        sourceNode = src;
         scriptNode = proc;
-        pcmChunks = [];
+        zeroGainNode = gain;
+
         proc.onaudioprocess = (ev) => {
           if (activeState !== 'recording') return;
           const ch = ev.inputBuffer.getChannelData(0);
-          pcmChunks.push(new Float32Array(ch));
+          const down = downsampleTo16k(ch, ctx.sampleRate, resampleState);
+          if (!down.length) return;
+          segChunks.push(down);
+          segSamples += down.length;
+          const rms = computeRms(down);
+          if (rms >= RMS_SPEECH) {
+            speechSamples += down.length;
+            softSamples += down.length;
+          } else if (rms >= RMS_SOFT) {
+            softSamples += down.length;
+          }
+          // Cap absolute segment memory at 28s even if network is slow
+          if (segSamples > 28 * TARGET_RATE && !liveInFlight) {
+            if (currentSegmentText) {
+              committedPrefix = [committedPrefix, currentSegmentText].filter(Boolean).join(' ').trim();
+              currentSegmentText = '';
+            }
+            segChunks = segChunks.slice(-40);
+            segSamples = segChunks.reduce((s, c) => s + c.length, 0);
+            speechSamples = Math.min(speechSamples, segSamples);
+            lastSentSpeechSamples = 0;
+            lastAppliedSpeechSamples = 0;
+          }
         };
+
         src.connect(proc);
-        proc.connect(ctx.destination);
+        proc.connect(gain);
+        gain.connect(ctx.destination);
         if (ctx.state === 'suspended') await ctx.resume();
       } catch {
-        stopMedia();
-        resetIdle();
+        closeAudio();
         toast(translate('voice_error_generic', 'Could not start voice recording.'), 'error');
+        return;
       }
+
+      activeState = 'recording';
+      startedAt = Date.now();
+      ensureLiveBubble();
+      updateMicButton();
+
+      const updateTick = () => {
+        if (activeState !== 'recording') return;
+        const elapsed = (Date.now() - startedAt) / 1000;
+        const langTag = lastDetectedLang ? ` · ${lastDetectedLang.toUpperCase()}` : '';
+        setStatus(`${translate('voice_listening', 'Listening...')} ${formatDuration(elapsed)}${langTag}`);
+        sendLiveSnapshot();
+      };
+      updateTick();
+      tickTimer = setInterval(updateTick, 250);
+      maxStopTimer = setTimeout(() => {
+        if (activeState === 'recording') stop(false);
+      }, MAX_RECORD_MS);
     };
 
-    const stop = (autoSubmit = false) => {
+    const stop = async (autoSubmit = false) => {
       if (activeState !== 'recording') return;
-      submitWhenDone = Boolean(autoSubmit);
-      clearTimers();
 
-      if (recorder && recorder.state !== 'inactive') {
+      // Snapshot audio BEFORE stopping media tracks
+      const finalChunks = segChunks.slice();
+      const finalSamples = segSamples;
+      const hadNewSpeech =
+        (speechSamples > lastAppliedSpeechSamples + 1600) ||
+        (!getCombinedSpoken() && softSamples >= 4000);
+      const mySeq = ++reqSeq;
+      if (liveAbort) {
+        try { liveAbort.abort(); } catch {}
+        liveAbort = null;
+      }
+      liveInFlight = false;
+      closeAudio();
+
+      activeState = 'finalizing';
+      updateMicButton();
+
+      if (hadNewSpeech && finalSamples >= 3200) {
+        setStatus(translate('voice_processing', 'Transcribing...'), { showProgress: true });
+        renderTranscript();
+        const blob = encodeWavFromChunks16k(finalChunks, finalSamples);
+        const finalCtrl = new AbortController();
+        liveAbort = finalCtrl;
         try {
-          recorder.stop();
-          return;
-        } catch {}
+          const res = await transcribe(blob, finalCtrl.signal);
+          if (mySeq !== reqSeq) return;
+          const text = res && typeof res.text === 'string' ? res.text.trim() : '';
+          if (typeof res?.language === 'string' && res.language) lastDetectedLang = res.language;
+          if (text) currentSegmentText = text;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          if (!getCombinedSpoken()) {
+            resetState();
+            toast((err && err.message) || translate('voice_error_generic', 'Could not transcribe audio right now.'), 'error');
+            return;
+          }
+        } finally {
+          if (liveAbort === finalCtrl) liveAbort = null;
+        }
       }
 
-      const rate = audioCtx ? audioCtx.sampleRate : 48000;
-      const chunks = pcmChunks;
-      pcmChunks = [];
-      stopMedia();
-      processAudioBlob(encodeWav16k(chunks, rate), submitWhenDone);
+      const finalSpoken = getCombinedSpoken();
+      const finalValue = [baseText, finalSpoken].filter(Boolean).join(' ').trim();
+      resetState();
+      inputEl.value = finalValue;
+      inputEl.scrollLeft = inputEl.scrollWidth;
+
+      if (!finalSpoken && !autoSubmit) {
+        toast(translate('voice_empty', "Didn't catch that — please try speaking again."), 'info');
+        return;
+      }
+      if (autoSubmit && finalValue && typeof onSubmitRequested === 'function') {
+        onSubmitRequested();
+      } else if (window.innerWidth > 768) {
+        inputEl.focus();
+      }
     };
 
     const cancel = () => {
-      discarded = true;
-      submitWhenDone = false;
-      clearTimers();
-      if (activeAbort) {
-        try { activeAbort.abort(); } catch {}
-        activeAbort = null;
-      }
-      if (recorder && recorder.state !== 'inactive') {
-        try { recorder.stop(); } catch {}
-      }
-      stopMedia();
-      resetIdle();
+      const restore = baseText;
+      resetState();
+      inputEl.value = restore;
     };
 
     const toggle = () => {

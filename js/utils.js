@@ -496,6 +496,8 @@ const Utils = (() => {
           micBtn,
           voiceBar,
           statusEl: $status[0],
+          messagesEl: $messages[0],
+          onScrollToBottom: scrollToBottom,
           transcribe,
           onToast: (msg, type) => showToast(msg, type),
           onSubmitRequested: () => {
@@ -735,6 +737,13 @@ const Utils = (() => {
 
     $(document).off('keydown.assistantEsc').on('keydown.assistantEsc', (e) => {
       if (e.key === 'Escape' && $drawer.hasClass('active')) setOpen(false);
+    });
+
+    $('#assistant-send').on('click', (e) => {
+      if (voiceCtrl && voiceCtrl.isRecording()) {
+        e.preventDefault();
+        voiceCtrl.stop(true);
+      }
     });
 
     $('#assistant-form').on('submit', async (e) => {

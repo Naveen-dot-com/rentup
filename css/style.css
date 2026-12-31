@@ -2498,3 +2498,69 @@ body.assistant-mobile-open {
     padding: 0.15rem 0.4rem;
   }
 }
+
+/* ── Live Streaming Transcript Bubble in Chat ── */
+.assistant-msg-live {
+  background: var(--accent-soft, rgba(88, 86, 214, 0.12)) !important;
+  color: var(--text-primary) !important;
+  border: 1px dashed rgba(88, 86, 214, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.assistant-live-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--accent, #5856d6);
+}
+
+.assistant-live-dot {
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 999px;
+  background: var(--danger, #ff3b30);
+  animation: assistantVoiceBlink 1s ease-in-out infinite;
+}
+
+.assistant-live-text {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  min-height: 1.25rem;
+  word-break: break-word;
+}
+
+.assistant-live-bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+}
+
+.assistant-live-bars span {
+  width: 3px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent, #5856d6);
+  animation: assistantLiveBar 0.9s ease-in-out infinite;
+}
+
+.assistant-live-bars span:nth-child(2) { animation-delay: 0.15s; height: 12px; }
+.assistant-live-bars span:nth-child(3) { animation-delay: 0.3s; height: 8px; }
+
+@keyframes assistantLiveBar {
+  0%, 100% { transform: scaleY(0.55); opacity: 0.5; }
+  50% { transform: scaleY(1.25); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assistant-live-dot,
+  .assistant-live-bars span {
+    animation: none;
+  }
+}
