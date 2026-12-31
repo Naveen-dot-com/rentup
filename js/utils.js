@@ -472,11 +472,31 @@ const Utils = (() => {
     const ensureVoiceCtrl = () => {
       if (voiceCtrl) return voiceCtrl;
       if (window.RentUpVoice && micBtn && voiceBar) {
+        const transcribe = async (blob, signal) => {
+          if (isTenant) {
+            const ct = (blob && blob.type) ? blob.type.split(';')[0] : 'audio/webm';
+            const res = await fetch(`${tenantApiBase}/api/tenant/${encodeURIComponent(tenantToken)}/transcribe`, {
+              method: 'POST',
+              headers: { 'Content-Type': ct },
+              body: blob,
+              signal,
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+              const err = new Error(data.error || `Transcription failed (${res.status})`);
+              err.status = res.status;
+              throw err;
+            }
+            return data;
+          }
+          return API.transcribeAudio(blob, signal);
+        };
         voiceCtrl = window.RentUpVoice.createController({
           inputEl: $input[0],
           micBtn,
           voiceBar,
           statusEl: $status[0],
+          transcribe,
           onToast: (msg, type) => showToast(msg, type),
           onSubmitRequested: () => {
             if ($input.val().trim()) $('#assistant-form').trigger('submit');

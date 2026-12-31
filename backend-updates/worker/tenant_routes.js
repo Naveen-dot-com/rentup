@@ -793,3 +793,110 @@ export async function handleTenantChat(request, env, token, corsHeaders = {}, op
     );
   }
 }
+
+const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+const MIN_AUDIO_BYTES = 256;
+
+function bytesToBase64(bytes) {
+  const chunkSize = 0x4000;
+  const parts = [];
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    parts.push(String.fromCharCode(...bytes.subarray(i, i + chunkSize)));
+  }
+  return btoa(parts.join(''));
+}
+
+async function runWhisperTranscribe(request, env, corsHeaders) {
+  if (!env.AI || typeof env.AI.run !== 'function') {
+    return jsonResponse({ error: 'Voice transcription service is not configured.' }, 503, corsHeaders);
+  }
+  const contentLen = Number(request.headers.get('Content-Length') || 0);
+  if (contentLen > MAX_AUDIO_BYTES) {
+    return jsonResponse({ error: 'Audio recording is too large (max 4 MB).' }, 413, corsHeaders);
+  }
+  const ct = String(request.headers.get('Content-Type') || '').toLowerCase();
+  if (
+    ct &&
+    !ct.startsWith('audio/') &&
+    !ct.startsWith('application/octet-stream') &&
+    !ct.startsWith('video/webm') &&
+    !ct.startsWith('video/mp4')
+  ) {
+    return jsonResponse({ error: 'Unsupported audio format.' }, 415, corsHeaders);
+  }
+
+  let buf;
+  try {
+    buf = await request.arrayBuffer();
+  } catch {
+    return jsonResponse({ error: 'Could not read audio upload.' }, 400, corsHeaders);
+  }
+  if (buf.byteLength < MIN_AUDIO_BYTES) {
+    return jsonResponse({ text: '', language: null }, 200, corsHeaders);
+  }
+  if (buf.byteLength > MAX_AUDIO_BYTES) {
+    return jsonResponse({ error: 'Audio recording is too large (max 4 MB).' }, 413, corsHeaders);
+  }
+
+  try {
+    // Omit `language` so Whisper Large v3 Turbo auto-detects across 99+ languages (EN, HI, Hinglish, etc.)
+    const aiRes = await env.AI.run('@cf/openai/whisper-large-v3-turbo', {
+      audio: bytesToBase64(new Uint8Array(buf)),
+      vad_filter: true,
+      condition_on_previous_text: false,
+    });
+    const text = typeof aiRes?.text === 'string' ? aiRes.text.trim() : '';
+    const language = typeof aiRes?.transcription_info?.language === 'string'
+      ? aiRes.transcription_info.language
+      : (typeof aiRes?.language === 'string' ? aiRes.language : null);
+    return jsonResponse({ text, language }, 200, corsHeaders);
+  } catch (err) {
+    console.error(JSON.stringify({ event: 'whisper_transcribe_error', message: err?.message || 'unknown' }));
+    return jsonResponse(
+      { error: 'Could not transcribe audio right now. Please try again.' },
+      502,
+      corsHeaders
+    );
+  }
+}
+
+export async function handleAdminTranscribe(request, env, user, corsHeaders, options = {}) {
+  const checkRateLimit = options.checkRateLimit;
+  if (typeof checkRateLimit === 'function') {
+    const minOk = await checkRateLimit(`asr:u:${user.userId}`, 30, 60, { failClosed: true });
+    if (!minOk) {
+      return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
+    }
+    const dayOk = await checkRateLimit(`asr:ud:${user.userId}`, 250, 86400, { failClosed: true });
+    if (!dayOk) {
+      return jsonResponse({ error: 'Daily voice transcription limit reached.' }, 429, corsHeaders);
+    }
+  }
+  return runWhisperTranscribe(request, env, corsHeaders);
+}
+
+export async function handleTenantTranscribe(request, env, token, corsHeaders, options = {}) {
+  if (!TOKEN_FORMAT_RE.test(token || '')) {
+    return jsonResponse({ error: INVALID_LINK_MSG }, 404, corsHeaders);
+  }
+  const checkRateLimit = options.checkRateLimit;
+  if (typeof checkRateLimit === 'function') {
+    const ip = options.clientIp || request.headers.get('CF-Connecting-IP') || 'unknown';
+    const ipOk = await checkRateLimit(`asr:tip:${ip}`, 20, 60, { failClosed: true });
+    if (!ipOk) {
+      return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
+    }
+    const tokenHash = await sha256Prefix(token, 20);
+    const tokOk = await checkRateLimit(`asr:t:${tokenHash}`, 15, 60, { failClosed: true });
+    if (!tokOk) {
+      return jsonResponse({ error: 'Too many voice requests. Please wait a moment.' }, 429, corsHeaders);
+    }
+  }
+  const row = await env.DB.prepare(
+    'SELECT id FROM rooms WHERE share_token = ? AND share_enabled = 1'
+  ).bind(token).first();
+  if (!row) {
+    return jsonResponse({ error: INVALID_LINK_MSG }, 404, corsHeaders);
+  }
+  return runWhisperTranscribe(request, env, corsHeaders);
+}

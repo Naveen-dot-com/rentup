@@ -246,11 +246,13 @@ const I18N = {
     voice_downloading: 'Downloading voice model',
     voice_loading: 'Preparing voice...',
     voice_listening: 'Listening...',
-    voice_processing: 'Finalizing...',
+    voice_processing: 'Transcribing...',
     voice_cancel: 'Cancel voice input',
+    voice_empty: "Didn't catch that — please try speaking again.",
+    voice_too_large: 'Recording is too long. Please keep it under 60 seconds.',
     voice_error_perm: 'Microphone access was denied. Please allow mic permission in browser settings.',
-    voice_error_unsupported: 'Voice input requires a modern browser with WebAssembly and microphone support.',
-    voice_error_generic: 'Could not start voice input.',
+    voice_error_unsupported: 'Voice input requires a browser with microphone support.',
+    voice_error_generic: 'Could not transcribe audio right now.',
 
     // Common
     cancel: 'Cancel',
@@ -506,9 +508,11 @@ const I18N = {
     voice_listening: 'सुन रहा है...',
     voice_processing: 'टेक्स्ट तैयार हो रहा है...',
     voice_cancel: 'वॉइस इनपुट रद्द करें',
+    voice_empty: 'आवाज़ साफ़ नहीं सुनाई दी — कृपया दोबारा बोलें।',
+    voice_too_large: 'रिकॉर्डिंग बहुत लंबी है। कृपया 60 सेकंड के अंदर रखें।',
     voice_error_perm: 'माइक्रोफ़ोन की अनुमति नहीं मिली। कृपया ब्राउज़र सेटिंग में अनुमति दें।',
-    voice_error_unsupported: 'वॉइस इनपुट के लिए WebAssembly और माइक्रोफ़ोन सपोर्ट वाला आधुनिक ब्राउज़र चाहिए।',
-    voice_error_generic: 'वॉइस इनपुट शुरू नहीं हो सका।',
+    voice_error_unsupported: 'वॉइस इनपुट के लिए माइक्रोफ़ोन सपोर्ट वाला ब्राउज़र चाहिए।',
+    voice_error_generic: 'ऑडियो अभी टेक्स्ट में नहीं बदला जा सका।',
 
     // Common
     cancel: 'रद्द करें',

@@ -5,6 +5,8 @@ import {
   handleGetTenantPortal,
   handleTenantChat,
   handleAdminAssistantChat,
+  handleAdminTranscribe,
+  handleTenantTranscribe,
 } from './tenant_routes.js';
 
 const ALLOWED_ORIGIN_RE = /^(https:\/\/naveen-dot-com\.github\.io|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
@@ -697,12 +699,26 @@ export default {
           checkRateLimit: (key, limit, winSec, opts) => checkRateLimit(env, key, limit, winSec, opts),
         });
       }
+      tenantParams = matchRoute(method, path, { method: 'POST', path: '/api/tenant/:token/transcribe' });
+      if (tenantParams) {
+        let token = '';
+        try { token = decodeURIComponent(tenantParams.token); } catch { return err('Link invalid or disabled', 404, request); }
+        return handleTenantTranscribe(request, env, token, getCorsHeaders(request), {
+          clientIp: getClientIp(request),
+          checkRateLimit: (key, limit, winSec, opts) => checkRateLimit(env, key, limit, winSec, opts),
+        });
+      }
 
       const user = await authenticate(request, env);
       if (!user) return err('Unauthorized', 401, request);
 
       if (method === 'POST' && path === '/api/assistant/chat') {
         return handleAdminAssistantChat(request, env, user, getCorsHeaders(request), {
+          checkRateLimit: (key, limit, winSec, opts) => checkRateLimit(env, key, limit, winSec, opts),
+        });
+      }
+      if (method === 'POST' && path === '/api/assistant/transcribe') {
+        return handleAdminTranscribe(request, env, user, getCorsHeaders(request), {
           checkRateLimit: (key, limit, winSec, opts) => checkRateLimit(env, key, limit, winSec, opts),
         });
       }

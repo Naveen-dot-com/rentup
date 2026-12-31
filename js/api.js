@@ -42,6 +42,29 @@ const API = (() => {
     return data;
   }
 
+  async function transcribeAudio(blob, signal) {
+    const headers = { 'Content-Type': (blob && blob.type) ? blob.type.split(';')[0] : 'audio/webm' };
+    const token = getToken();
+    if (token) headers['Authorization'] = 'Bearer ' + token;
+    const res = await fetch(BASE_URL + '/api/assistant/transcribe', {
+      method: 'POST',
+      headers,
+      body: blob,
+      signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (res.status === 401) {
+        clearToken();
+        window.location.href = 'index.html';
+      }
+      const err = new Error(data.error || `Transcription failed (${res.status})`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
   return {
     getToken, setToken, clearToken, getUser, setUser,
 
@@ -88,6 +111,7 @@ const API = (() => {
 
     // AI Assistant (Landlord JWT Authenticated)
     chatAssistant: (body) => request('POST', '/api/assistant/chat', body),
+    transcribeAudio,
 
     // Export
     exportData: () => request('GET', '/api/export'),
