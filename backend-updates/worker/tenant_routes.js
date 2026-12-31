@@ -844,12 +844,17 @@ async function runWhisperTranscribe(request, env, corsHeaders) {
       audio: bytesToBase64(new Uint8Array(buf)),
       vad_filter: true,
       condition_on_previous_text: false,
+      temperature: 0,
+      beam_size: 5,
     });
     const text = typeof aiRes?.text === 'string' ? aiRes.text.trim() : '';
     const language = typeof aiRes?.transcription_info?.language === 'string'
       ? aiRes.transcription_info.language
       : (typeof aiRes?.language === 'string' ? aiRes.language : null);
-    return jsonResponse({ text, language }, 200, corsHeaders);
+    const languageProbability = typeof aiRes?.transcription_info?.language_probability === 'number'
+      ? aiRes.transcription_info.language_probability
+      : null;
+    return jsonResponse({ text, language, languageProbability }, 200, corsHeaders);
   } catch (err) {
     console.error(JSON.stringify({ event: 'whisper_transcribe_error', message: err?.message || 'unknown' }));
     return jsonResponse(

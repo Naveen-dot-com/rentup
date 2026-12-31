@@ -8,10 +8,15 @@
   const TARGET_RATE = 16000;
   const MAX_RECORD_MS = 60000;
   const SEGMENT_ROLL_SAMPLES = 22 * TARGET_RATE; // Keep each request well inside Whisper's 30s window (~700 KB)
-  const MIN_FIRST_SPEECH_SAMPLES = 6400;         // ~0.4s speech energy before first live request
-  const MIN_NEW_SPEECH_SAMPLES = 2400;           // ~0.15s new speech energy before next update
-  const LIVE_INTERVAL_MS = 1100;
+  const PAD_SILENCE_SAMPLES = 4800;              // 300ms leading & trailing silence prevents Whisper edge clipping
+  const MIN_FIRST_SPEECH_SAMPLES = 16000;        // ~1.0s speech context before nonstop live guess
+  const MIN_PAUSE_SPEECH_SAMPLES = 8000;         // ~0.5s speech ok once user hits a brief pause
+  const PAUSE_SILENCE_SAMPLES = 2880;            // ~180ms pause between words/phrases
+  const MIN_NEW_SPEECH_SAMPLES = 6400;           // ~0.4s new speech energy for nonstop live update
+  const PAUSE_MIN_GAP_MS = 650;
+  const LIVE_INTERVAL_MS = 1650;
   const RMS_SPEECH = 0.008;
+  const RMS_PAUSE = 0.007;
   const RMS_SOFT = 0.004;
   const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
 
@@ -76,11 +81,13 @@
 
   function encodeWavFromChunks16k(chunks, totalSamples) {
     if (!totalSamples || !chunks.length) return new Blob([], { type: 'audio/wav' });
-    const buf = new ArrayBuffer(44 + totalSamples * 2);
+    // Add 300ms zero-silence margin on both ends so Whisper/VAD never chops leading/trailing syllables
+    const paddedSamples = PAD_SILENCE_SAMPLES + totalSamples + PAD_SILENCE_SAMPLES;
+    const buf = new ArrayBuffer(44 + paddedSamples * 2);
     const view = new DataView(buf);
     const writeStr = (pos, str) => { for (let i = 0; i < str.length; i++) view.setUint8(pos + i, str.charCodeAt(i)); };
     writeStr(0, 'RIFF');
-    view.setUint32(4, 36 + totalSamples * 2, true);
+    view.setUint32(4, 36 + paddedSamples * 2, true);
     writeStr(8, 'WAVEfmt ');
     view.setUint32(16, 16, true);
     view.setUint16(20, 1, true);
@@ -90,13 +97,14 @@
     view.setUint16(32, 2, true);
     view.setUint16(34, 16, true);
     writeStr(36, 'data');
-    view.setUint32(40, totalSamples * 2, true);
+    view.setUint32(40, paddedSamples * 2, true);
 
     const pcm = new Int16Array(buf, 44);
-    let offset = 0;
+    let offset = PAD_SILENCE_SAMPLES;
+    const endOffset = PAD_SILENCE_SAMPLES + totalSamples;
     for (let c = 0; c < chunks.length; c++) {
       const arr = chunks[c];
-      for (let i = 0; i < arr.length && offset < totalSamples; i++) {
+      for (let i = 0; i < arr.length && offset < endOffset; i++) {
         const s = Math.max(-1, Math.min(1, arr[i]));
         pcm[offset++] = s < 0 ? s * 0x8000 : s * 0x7fff;
       }
@@ -129,6 +137,7 @@
     let segSamples = 0;
     let speechSamples = 0;
     let softSamples = 0;
+    let trailingSilenceSamples = 0;
     let lastSentSpeechSamples = 0;
     let lastAppliedSpeechSamples = 0;
     let lastSentAt = 0;
@@ -143,6 +152,7 @@
     let committedPrefix = '';
     let currentSegmentText = '';
     let lastDetectedLang = null;
+    let lastLangProb = 0;
     let liveBubble = null;
     let liveBubbleText = null;
     let liveBubbleMeta = null;
@@ -366,29 +376,40 @@
       segSamples = 0;
       speechSamples = 0;
       softSamples = 0;
+      trailingSilenceSamples = 0;
       lastSentSpeechSamples = 0;
       lastAppliedSpeechSamples = 0;
       lastSentAt = 0;
       committedPrefix = '';
       currentSegmentText = '';
       lastDetectedLang = null;
+      lastLangProb = 0;
       activeState = 'idle';
       updateMicButton();
       setStatus('', { hideBar: true, showProgress: false });
     };
 
     const sendLiveSnapshot = async () => {
-      if (activeState !== 'recording' || liveInFlight || segSamples < MIN_FIRST_SPEECH_SAMPLES) return;
+      if (activeState !== 'recording' || liveInFlight || segSamples < MIN_PAUSE_SPEECH_SAMPLES) return;
       const now = Date.now();
-      if (now - lastSentAt < LIVE_INTERVAL_MS) return;
+      const gap = now - lastSentAt;
 
-      const hasNormalNew = speechSamples >= MIN_FIRST_SPEECH_SAMPLES &&
-        (speechSamples - lastSentSpeechSamples >= MIN_NEW_SPEECH_SAMPLES || lastAppliedSpeechSamples === 0);
-      const hasSoftFallback = speechSamples < MIN_FIRST_SPEECH_SAMPLES &&
+      const hasNewSpeech = speechSamples > lastSentSpeechSamples + 1600 || lastAppliedSpeechSamples === 0;
+      const atPauseBoundary =
+        hasNewSpeech &&
+        speechSamples >= MIN_PAUSE_SPEECH_SAMPLES &&
+        trailingSilenceSamples >= PAUSE_SILENCE_SAMPLES &&
+        gap >= PAUSE_MIN_GAP_MS;
+      const atNonstopInterval =
+        speechSamples >= MIN_FIRST_SPEECH_SAMPLES &&
+        (speechSamples - lastSentSpeechSamples >= MIN_NEW_SPEECH_SAMPLES || lastAppliedSpeechSamples === 0) &&
+        gap >= LIVE_INTERVAL_MS;
+      const hasSoftFallback =
+        speechSamples < MIN_PAUSE_SPEECH_SAMPLES &&
         softSamples >= TARGET_RATE * 1.2 &&
-        now - lastSentAt >= 2000;
+        gap >= 2000;
 
-      if (!hasNormalNew && !hasSoftFallback) return;
+      if (!atPauseBoundary && !atNonstopInterval && !hasSoftFallback) return;
 
       const blob = encodeWavFromChunks16k(segChunks, segSamples);
       if (blob.size < 256 || blob.size > MAX_AUDIO_BYTES) return;
@@ -406,13 +427,27 @@
         const res = await transcribe(blob, controller.signal);
         if (mySeq !== reqSeq || activeState !== 'recording') return;
         const text = res && typeof res.text === 'string' ? res.text.trim() : '';
-        if (typeof res?.language === 'string' && res.language) {
-          lastDetectedLang = res.language;
-        }
-        if (text) {
-          currentSegmentText = text;
-          lastAppliedSpeechSamples = snapSpeechSamples;
-          renderTranscript();
+        const lang = typeof res?.language === 'string' && res.language ? res.language : null;
+        const prob = typeof res?.languageProbability === 'number' ? res.languageProbability : 1;
+
+        // Guard against flaky low-confidence language flips on short mid-sentence clips
+        const isFlakyFlip =
+          Boolean(lastDetectedLang) &&
+          lastLangProb >= 0.78 &&
+          Boolean(lang) &&
+          lang !== lastDetectedLang &&
+          prob < 0.65;
+
+        if (!isFlakyFlip) {
+          if (lang && (prob >= 0.72 || !lastDetectedLang)) {
+            lastDetectedLang = lang;
+            lastLangProb = prob;
+          }
+          if (text) {
+            currentSegmentText = text;
+            lastAppliedSpeechSamples = snapSpeechSamples;
+            renderTranscript();
+          }
         }
         // Roll buffer seamlessly past 22s so requests stay tiny & inside Whisper's 30s context
         if (rollingAfterThis) {
@@ -424,8 +459,10 @@
           segSamples = 0;
           speechSamples = 0;
           softSamples = 0;
+          trailingSilenceSamples = 0;
           lastSentSpeechSamples = 0;
           lastAppliedSpeechSamples = 0;
+          lastLangProb = 0;
         }
       } catch (err) {
         if (err && err.name === 'AbortError') return;
@@ -485,10 +522,12 @@
       committedPrefix = '';
       currentSegmentText = '';
       lastDetectedLang = null;
+      lastLangProb = 0;
       segChunks = [];
       segSamples = 0;
       speechSamples = 0;
       softSamples = 0;
+      trailingSilenceSamples = 0;
       lastSentSpeechSamples = 0;
       lastAppliedSpeechSamples = 0;
       lastSentAt = 0;
@@ -515,8 +554,10 @@
           if (rms >= RMS_SPEECH) {
             speechSamples += down.length;
             softSamples += down.length;
-          } else if (rms >= RMS_SOFT) {
-            softSamples += down.length;
+            trailingSilenceSamples = 0;
+          } else {
+            if (rms >= RMS_SOFT) softSamples += down.length;
+            if (rms < RMS_PAUSE && speechSamples > 0) trailingSilenceSamples += down.length;
           }
           // Cap absolute segment memory at 28s even if network is slow
           if (segSamples > 28 * TARGET_RATE && !liveInFlight) {
