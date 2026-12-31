@@ -561,9 +561,8 @@
     card.style.bottom = '';
 
     card.innerHTML = `
-      <div class="rt-tour-top" style="margin-bottom:0.5rem">
+      <div class="rt-tour-top" style="justify-content:center;margin-bottom:0.5rem">
         <span class="rt-tour-pill">${esc(c.welcomeBadge)}</span>
-        <button type="button" class="rt-tour-skip" data-tour-action="skip">${esc(c.skip)}</button>
       </div>
       <div class="rt-tour-hero-badge">${iconSvg('home')}</div>
       <h2 class="rt-tour-title">${esc(c.welcomeTitle)}</h2>

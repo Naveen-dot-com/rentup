@@ -188,10 +188,14 @@
       if (!messagesEl || liveBubble) return;
       const bubble = document.createElement('div');
       bubble.className = 'assistant-msg assistant-msg-user assistant-msg-live';
+      bubble.setAttribute('role', 'status');
       bubble.setAttribute('aria-live', 'polite');
 
       const meta = document.createElement('div');
       meta.className = 'assistant-live-meta';
+
+      const metaLeft = document.createElement('span');
+      metaLeft.className = 'assistant-live-meta-left';
 
       const dot = document.createElement('span');
       dot.className = 'assistant-live-dot';
@@ -199,7 +203,16 @@
 
       const metaLabel = document.createElement('span');
       metaLabel.textContent = translate('voice_listening', 'Listening...');
-      meta.append(dot, metaLabel);
+      metaLeft.append(dot, metaLabel);
+
+      const bubbleCancel = document.createElement('button');
+      bubbleCancel.type = 'button';
+      bubbleCancel.className = 'assistant-live-cancel';
+      bubbleCancel.setAttribute('aria-label', translate('voice_cancel', 'Cancel voice input'));
+      bubbleCancel.textContent = '×';
+      bubbleCancel.addEventListener('click', () => cancel());
+
+      meta.append(metaLeft, bubbleCancel);
 
       const content = document.createElement('div');
       content.className = 'assistant-live-text';
@@ -247,10 +260,11 @@
         if (spoken) {
           liveBubbleText.textContent = spoken;
           if (liveBubbleMeta) {
+            const elapsed = startedAt ? formatDuration((Date.now() - startedAt) / 1000) : '0:00';
             const langTag = lastDetectedLang ? ` · ${lastDetectedLang.toUpperCase()}` : '';
             liveBubbleMeta.textContent = activeState === 'finalizing'
               ? translate('voice_processing', 'Transcribing...')
-              : `${translate('voice_live_label', 'Live')}${langTag}`;
+              : `${translate('voice_live_label', 'Live')}${langTag} · ${elapsed}`;
           }
         } else if (liveBubbleDots && !liveBubbleText.contains(liveBubbleDots)) {
           liveBubbleText.replaceChildren(liveBubbleDots);
@@ -259,20 +273,30 @@
       }
     };
 
-    const setStatus = (msg, { hideBar = false, showProgress = false, drawerStatus = '' } = {}) => {
+    const setStatus = (msg, { hideBar = true, showProgress = false, drawerStatus = '' } = {}) => {
       textEl.textContent = msg;
       voiceBar.classList.toggle('is-recording', activeState === 'recording');
       voiceBar.classList.toggle('is-loading', activeState === 'finalizing');
-      voiceBar.hidden = hideBar;
+      topRow.hidden = hideBar;
+      voiceBar.hidden = hideBar && !showProgress;
       progressEl.hidden = !showProgress;
       if (statusEl) {
         statusEl.textContent = drawerStatus || (
-          activeState === 'recording'
-            ? translate('voice_listening', 'Listening...')
-            : activeState === 'finalizing'
-              ? translate('voice_processing', 'Transcribing...')
-              : 'Ready'
+          activeState === 'finalizing'
+            ? translate('voice_processing', 'Transcribing...')
+            : 'Ready'
         );
+      }
+      if (liveBubbleMeta) {
+        const elapsed = startedAt ? formatDuration((Date.now() - startedAt) / 1000) : '0:00';
+        const langTag = lastDetectedLang ? ` · ${lastDetectedLang.toUpperCase()}` : '';
+        if (activeState === 'finalizing') {
+          liveBubbleMeta.textContent = translate('voice_processing', 'Transcribing...');
+        } else if (activeState === 'recording') {
+          liveBubbleMeta.textContent = getCombinedSpoken()
+            ? `${translate('voice_live_label', 'Live')}${langTag} · ${elapsed}`
+            : `${translate('voice_listening', 'Listening...')} ${elapsed}`;
+        }
       }
     };
 
@@ -525,9 +549,8 @@
 
       const updateTick = () => {
         if (activeState !== 'recording') return;
-        const elapsed = (Date.now() - startedAt) / 1000;
-        const langTag = lastDetectedLang ? ` · ${lastDetectedLang.toUpperCase()}` : '';
-        setStatus(`${translate('voice_listening', 'Listening...')} ${formatDuration(elapsed)}${langTag}`);
+        // Single live indicator lives inside the chat bubble (no duplicate strip above input)
+        setStatus('', { hideBar: true, showProgress: false });
         sendLiveSnapshot();
       };
       updateTick();
@@ -558,7 +581,7 @@
       updateMicButton();
 
       if (hadNewSpeech && finalSamples >= 3200) {
-        setStatus(translate('voice_processing', 'Transcribing...'), { showProgress: true });
+        setStatus('', { hideBar: true, showProgress: true });
         renderTranscript();
         const blob = encodeWavFromChunks16k(finalChunks, finalSamples);
         const finalCtrl = new AbortController();
