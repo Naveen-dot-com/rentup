@@ -370,6 +370,7 @@ const Utils = (() => {
 
   function initAssistantDrawer(options = {}) {
     const isTenant = options && options.mode === 'tenant';
+    const compactByDefault = Boolean(isTenant || (options && options.compactByDefault));
     const tenantToken = isTenant ? String(options.token || '').trim() : '';
     const tenantApiBase = String((options && options.apiBase) || 'https://rentup-api.n-k-dubey1997.workers.dev').replace(/\/+$/, '');
     const tenantUserName = isTenant ? String(options.userName || '').trim() : '';
@@ -536,12 +537,21 @@ const Utils = (() => {
       state.messages.forEach((m) => appendBubble(m.role, m.text));
     };
 
-    // Collapse "RentUp Assistant" label cleanly when scrolling down or when open
+    // Collapse "RentUp Assistant" label cleanly to a circle on non-dashboard screens,
+    // whenever any modal is open, when scrolled down, or while the drawer is open.
+    const isAnyModalOpen = () => Boolean(document.querySelector('.modal-overlay.active'));
     const updateFabCompact = () => {
       const scrollTop = mobileLocked ? savedScrollY : (window.scrollY || document.documentElement.scrollTop || 0);
-      const compact = scrollTop > 24 || $drawer.hasClass('active');
+      const compact = compactByDefault || scrollTop > 24 || $drawer.hasClass('active') || isAnyModalOpen();
       $fab.toggleClass('is-compact', compact);
     };
+
+    if (typeof MutationObserver === 'function') {
+      const modalObserver = new MutationObserver(() => updateFabCompact());
+      document.querySelectorAll('.modal-overlay').forEach((overlay) => {
+        modalObserver.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+      });
+    }
 
     let scrollRaf = 0;
     window.addEventListener('scroll', () => {
@@ -844,7 +854,7 @@ const Utils = (() => {
     });
     $(document).off('click.logoutBtn', '#btn-logout').on('click.logoutBtn', '#btn-logout', logout);
     initProfileModal();
-    initAssistantDrawer();
+    initAssistantDrawer({ compactByDefault: activePage !== 'dashboard' });
   }
 
   function logout() { API.clearToken(); window.location.href = 'index.html'; }
